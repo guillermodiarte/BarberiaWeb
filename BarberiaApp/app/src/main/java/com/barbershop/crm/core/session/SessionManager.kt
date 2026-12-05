@@ -39,6 +39,7 @@ class SessionManager(private val context: Context) {
         private val KEY_IS_SUSPENDED = booleanPreferencesKey("is_suspended")
         private val KEY_ACCOUNTS_JSON = stringPreferencesKey("saved_accounts_json")
         private val KEY_BOOKING_ENABLED = booleanPreferencesKey("online_booking_enabled")
+        private val KEY_DASHBOARD_PERIOD = stringPreferencesKey("dashboard_period")
     }
 
     private val gson = Gson()
@@ -51,6 +52,7 @@ class SessionManager(private val context: Context) {
     val emailFlow: Flow<String> = context.dataStore.data.map { it[KEY_EMAIL] ?: "" }
     val isSuspendedFlow: Flow<Boolean> = context.dataStore.data.map { it[KEY_IS_SUSPENDED] ?: false }
     val isBookingEnabledFlow: Flow<Boolean> = context.dataStore.data.map { it[KEY_BOOKING_ENABLED] ?: true }
+    val dashboardPeriodFlow: Flow<String> = context.dataStore.data.map { it[KEY_DASHBOARD_PERIOD] ?: "DAY" }
 
     val accountsFlow: Flow<List<SalonAccount>> = context.dataStore.data.map { prefs ->
         val json = prefs[KEY_ACCOUNTS_JSON]
@@ -121,6 +123,12 @@ class SessionManager(private val context: Context) {
     suspend fun setBookingEnabled(enabled: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[KEY_BOOKING_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setDashboardPeriod(period: String) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_DASHBOARD_PERIOD] = period
         }
     }
 

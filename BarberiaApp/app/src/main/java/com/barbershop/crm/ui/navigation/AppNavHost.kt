@@ -452,6 +452,8 @@ fun AppNavHost(
                         onNavigateToNuevoCorte = { navController.navigate(Screen.NuevoCorte.route) },
                         onNavigateToCaja = { navController.navigate(Screen.Caja.route) },
                         onNavigateToClientes = { navController.navigate(Screen.Clientes.route) },
+                        onNavigateToCortes = { navController.navigate(Screen.Cortes.route) },
+                        onNavigateToEstadisticas = { navController.navigate(Screen.Estadisticas.route) },
                         onLogout = {
                             coroutineScope.launch {
                                 repository.logout()
