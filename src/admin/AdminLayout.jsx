@@ -55,7 +55,7 @@ export const AdminLayout = () => {
     { id: 'caja', label: 'Control de Caja', icon: Wallet, adminOnly: true },
     { id: 'servicios', label: 'Servicios & Combos', icon: Scissors, adminOnly: true },
     { id: 'barberos', label: 'Barberos & Esquemas', icon: Users, adminOnly: true },
-    { id: 'inventario', label: 'Inventario & Stock', icon: Package, adminOnly: false },
+    { id: 'inventario', label: 'Inventario & Stock', icon: Package, adminOnly: true },
     { id: 'ventas', label: 'Ventas de Productos', icon: ShoppingBag, adminOnly: false },
     { id: 'gastos', label: 'Gastos del Salón', icon: Receipt, adminOnly: true },
     { id: 'fidelizacion', label: 'Clientes', icon: Award, adminOnly: false },

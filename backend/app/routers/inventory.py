@@ -46,6 +46,7 @@ def create_product(
         cost_price=product_in.cost_price,
         sale_price=product_in.sale_price,
         discount_price=product_in.discount_price,
+        image_url=product_in.image_url,
         stock_quantity=product_in.stock_quantity,
         min_stock_alert=product_in.min_stock_alert,
         unit=product_in.unit,

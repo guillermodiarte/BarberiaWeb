@@ -18,6 +18,8 @@ export const InventoryTab = ({ user }) => {
   const [costPrice, setCostPrice] = useState('');
   const [salePrice, setSalePrice] = useState('');
   const [discountPrice, setDiscountPrice] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [isProductRedemptionEnabled, setIsProductRedemptionEnabled] = useState(false);
   const [stockQuantity, setStockQuantity] = useState(10);
   const [minStockAlert, setMinStockAlert] = useState(5);
@@ -68,6 +70,7 @@ export const InventoryTab = ({ user }) => {
     setCostPrice('');
     setSalePrice('');
     setDiscountPrice('');
+    setImageUrl('');
     setStockQuantity(10);
     setMinStockAlert(5);
     setUnit('unidades');
@@ -84,6 +87,7 @@ export const InventoryTab = ({ user }) => {
     setCostPrice(String(it.cost_price));
     setSalePrice(String(it.sale_price));
     setDiscountPrice(it.discount_price != null ? String(it.discount_price) : '');
+    setImageUrl(it.image_url || '');
     setStockQuantity(it.stock_quantity);
     setMinStockAlert(it.min_stock_alert);
     setUnit(it.unit || 'unidades');
@@ -112,6 +116,7 @@ export const InventoryTab = ({ user }) => {
           category === 'resale' && isProductRedemptionEnabled && discountPrice !== ''
             ? parseFloat(discountPrice)
             : null,
+        image_url: imageUrl || null,
         stock_quantity: parseInt(stockQuantity) || 0,
         min_stock_alert: parseInt(minStockAlert) || 5,
         unit,
@@ -484,6 +489,55 @@ export const InventoryTab = ({ user }) => {
               </p>
             </div>
           )}
+
+          {/* Imagen del Producto (Opcional) */}
+          <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="font-bold text-slate-300">Imagen del Producto (Opcional)</label>
+              {imageUrl && (
+                <button
+                  type="button"
+                  onClick={() => setImageUrl('')}
+                  className="text-[11px] text-rose-400 hover:text-rose-300 font-semibold"
+                >
+                  Quitar imagen
+                </button>
+              )}
+            </div>
+            {imageUrl ? (
+              <div className="flex items-center space-x-3">
+                <img src={imageUrl} alt="Producto" className="w-14 h-14 object-cover rounded-lg border border-slate-700" />
+                <span className="text-[11px] text-emerald-400 font-semibold truncate">Imagen cargada</span>
+              </div>
+            ) : (
+              <label className="flex items-center justify-center py-2.5 px-3 bg-slate-900 hover:bg-slate-800 border border-dashed border-slate-700 rounded-xl cursor-pointer text-slate-300 font-semibold">
+                <span>{uploadingImage ? 'Subiendo imagen...' : '📷 Subir imagen del producto'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  disabled={uploadingImage}
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    setUploadingImage(true);
+                    try {
+                      const fd = new FormData();
+                      fd.append('file', f);
+                      fd.append('folder', 'productos');
+                      const up = await api.uploadMedia(fd);
+                      if (up?.url) setImageUrl(up.url);
+                    } catch (err) {
+                      setModalError(err.message || 'Error al subir imagen');
+                    } finally {
+                      setUploadingImage(false);
+                      e.target.value = '';
+                    }
+                  }}
+                />
+              </label>
+            )}
+          </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>

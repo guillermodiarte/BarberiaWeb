@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   ShoppingBag, Plus, Trash2, CheckCircle2, FileText, Share2,
-  User, Gift, Search, X
+  User, Gift, Search, X, Minus, Package
 } from 'lucide-react';
 import { api } from '../../api';
 import { Modal, ConfirmDialog } from '../../components/common/Modal';
@@ -19,16 +19,13 @@ export const SalesTab = ({ user }) => {
   const [barbers, setBarbers] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [settings, setSettings] = useState({});
-  const [loading, setLoading] = useState(true);
 
-  // New Sale Modal
+  // New Multi-Product Sale Modal
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [productId, setProductId] = useState('');
-  const [quantity, setQuantity] = useState(1);
+  const [cartItems, setCartItems] = useState([]); // [{ product, quantity, redeemPointsDiscount }]
   const [barberId, setBarberId] = useState('');
   const [collectedBy, setCollectedBy] = useState('barber');
   const [paymentMethod, setPaymentMethod] = useState('cash');
-  const [notes, setNotes] = useState('');
   const [modalError, setModalError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -37,10 +34,9 @@ export const SalesTab = ({ user }) => {
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [newCustomerName, setNewCustomerName] = useState('');
   const [newCustomerPhone, setNewCustomerPhone] = useState('');
-  const [redeemPointsDiscount, setRedeemPointsDiscount] = useState(false);
 
-  // Post-sale invoice modal
-  const [createdSale, setCreatedSale] = useState(null);
+  // Post-sale batch invoice modal
+  const [createdBatchSales, setCreatedBatchSales] = useState(null);
 
   // Delete
   const [deleteId, setDeleteId] = useState(null);
@@ -53,7 +49,6 @@ export const SalesTab = ({ user }) => {
   const commValue = parseFloat(settings.product_commission_value || '10') || 0;
 
   const loadData = async () => {
-    setLoading(true);
     try {
       const [salesRes, prodRes, barbRes, custRes, pubSet] = await Promise.all([
         api.getProductSales(),
@@ -68,9 +63,6 @@ export const SalesTab = ({ user }) => {
       setCustomers(custRes || []);
       setSettings(pubSet || {});
 
-      if (prodRes && prodRes.length > 0 && !productId) {
-        setProductId(String(prodRes[0].id));
-      }
       if (!barberId) {
         if (!isAdmin) {
           setBarberId(String(user.id));
@@ -80,8 +72,6 @@ export const SalesTab = ({ user }) => {
       }
     } catch (err) {
       console.error('Error cargando ventas:', err);
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -97,20 +87,52 @@ export const SalesTab = ({ user }) => {
     } else {
       setCollectedBy('admin');
     }
-    setQuantity(1);
+    setCartItems([]);
     setCustomerSearch('');
     setSelectedCustomer(null);
     setNewCustomerName('');
     setNewCustomerPhone('');
-    setRedeemPointsDiscount(false);
-    setNotes('');
     setIsModalOpen(true);
+  };
+
+  const toggleOrAddProductToCart = (prod) => {
+    if (prod.stock_quantity <= 0) return;
+    setCartItems(prev => {
+      const existing = prev.find(i => i.product.id === prod.id);
+      if (existing) {
+        if (existing.quantity < prod.stock_quantity) {
+          return prev.map(i => i.product.id === prod.id ? { ...i, quantity: i.quantity + 1 } : i);
+        }
+        return prev;
+      }
+      return [...prev, { product: prod, quantity: 1, redeemPointsDiscount: false }];
+    });
+  };
+
+  const updateCartQuantity = (prodId, delta) => {
+    setCartItems(prev =>
+      prev
+        .map(i => {
+          if (i.product.id !== prodId) return i;
+          const nextQty = i.quantity + delta;
+          if (nextQty <= 0) return null;
+          if (nextQty > i.product.stock_quantity) return i;
+          return { ...i, quantity: nextQty };
+        })
+        .filter(Boolean)
+    );
+  };
+
+  const toggleCartRedeem = (prodId) => {
+    setCartItems(prev =>
+      prev.map(i => i.product.id === prodId ? { ...i, redeemPointsDiscount: !i.redeemPointsDiscount } : i)
+    );
   };
 
   const handleCreateSale = async (e) => {
     e.preventDefault();
-    if (!productId) {
-      setModalError('Selecciona el producto a vender');
+    if (cartItems.length === 0) {
+      setModalError('Selecciona al menos un producto de la cuadrícula');
       return;
     }
 
@@ -118,21 +140,22 @@ export const SalesTab = ({ user }) => {
     setModalError('');
     try {
       const payload = {
-        product_id: parseInt(productId),
-        quantity: parseInt(quantity) || 1,
+        items: cartItems.map(i => ({
+          product_id: i.product.id,
+          quantity: i.quantity,
+          redeem_points_discount: i.redeemPointsDiscount
+        })),
         barber_id: barberId ? parseInt(barberId) : null,
         customer_id: selectedCustomer ? selectedCustomer.id : null,
         customer_name: !selectedCustomer && newCustomerName.trim() ? newCustomerName.trim() : null,
         customer_phone: !selectedCustomer && newCustomerPhone.trim() ? newCustomerPhone.trim() : null,
         collected_by: collectedBy,
-        payment_method: paymentMethod,
-        redeem_points_discount: redeemPointsDiscount,
-        notes: notes || null
+        payment_method: paymentMethod
       };
 
-      const res = await api.createProductSale(payload);
+      const resList = await api.createProductSaleBatch(payload);
       setIsModalOpen(false);
-      setCreatedSale(res);
+      setCreatedBatchSales(resList);
       loadData();
     } catch (err) {
       setModalError(err.message || 'Error al registrar venta');
@@ -152,43 +175,33 @@ export const SalesTab = ({ user }) => {
     }
   };
 
-  const handleSendWhatsApp = async (sale) => {
+  const handleSendWhatsAppBatch = async (salesList) => {
+    const ids = salesList.map(s => s.id);
     try {
-      await api.downloadSaleInvoicePdf(sale.id);
+      await api.downloadBatchInvoicePdf(ids);
     } catch (e) {
       console.error(e);
     }
+    const first = salesList[0];
     const shopName = settings.barbershop_name || 'BarberShop Elite';
-    const msg = `Hola${sale.customer_name ? ` ${sale.customer_name}` : ''}! Te compartimos el comprobante de tu compra en ${shopName}:\n• Producto: ${sale.product_name} x${sale.quantity}\n• Total: $${sale.total_amount.toLocaleString('es-AR')} ARS\n(Adjuntamos tu factura PDF #${String(sale.id).padStart(5, '0')})`;
-    const waPhone = normalizePhoneForWa(sale.customer_phone);
+    const grandTotal = salesList.reduce((acc, s) => acc + s.total_amount, 0);
+    const itemsText = salesList.map(s => `• ${s.product_name} x${s.quantity} ($${s.total_amount.toLocaleString('es-AR')})`).join('\n');
+    const msg = `Hola${first.customer_name ? ` ${first.customer_name}` : ''}! Te compartimos el comprobante de tu compra en ${shopName}:\n${itemsText}\n*Total: $${grandTotal.toLocaleString('es-AR')} ARS*\n(Adjuntamos tu factura PDF #${String(first.id).padStart(5, '0')})`;
+    const waPhone = normalizePhoneForWa(first.customer_phone);
     const url = waPhone
       ? `https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`
       : `https://wa.me/?text=${encodeURIComponent(msg)}`;
     window.open(url, '_blank');
   };
 
-  const selectedProd = products.find(p => String(p.id) === String(productId));
-  const canUsePointsDiscount =
-    isRedemptionEnabled &&
-    selectedProd &&
-    selectedProd.discount_price != null &&
-    selectedCustomer &&
-    selectedCustomer.loyalty_points >= pointsRequired;
-
-  useEffect(() => {
-    if (!canUsePointsDiscount && redeemPointsDiscount) {
-      setRedeemPointsDiscount(false);
-    }
-  }, [canUsePointsDiscount, redeemPointsDiscount]);
-
-  const effectiveUnitPrice = selectedProd
-    ? (redeemPointsDiscount && selectedProd.discount_price != null ? selectedProd.discount_price : selectedProd.sale_price)
-    : 0;
-  const totalAmount = effectiveUnitPrice * quantity;
+  const totalAmount = cartItems.reduce((acc, i) => {
+    const unit = i.redeemPointsDiscount && i.product.discount_price != null ? i.product.discount_price : i.product.sale_price;
+    return acc + unit * i.quantity;
+  }, 0);
 
   const selectedBarberObj = barbers.find(b => String(b.id) === String(barberId));
   const barberGetsComm = selectedBarberObj && selectedBarberObj.role === 'barber';
-  const barberCommAmount = barberGetsComm
+  const barberCommAmount = barberGetsComm && totalAmount > 0
     ? (commType === 'fixed' ? Math.min(totalAmount, commValue) : totalAmount * (commValue / 100))
     : 0;
   const shopEarnings = totalAmount - barberCommAmount;
@@ -209,7 +222,7 @@ export const SalesTab = ({ user }) => {
             Ventas de Productos de Reventa
           </h2>
           <p className="text-xs text-slate-400 mt-0.5">
-            Ventas asociadas a clientes, canje de puntos, comisión automática y factura PDF por WhatsApp.
+            Selección visual en cuadrícula, ventas multi-producto, puntos, comisión automática y factura PDF por WhatsApp.
           </p>
         </div>
 
@@ -218,7 +231,7 @@ export const SalesTab = ({ user }) => {
           className="px-5 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold rounded-xl text-xs transition-all shadow-lg shadow-amber-500/20 flex items-center space-x-2"
         >
           <Plus className="w-4 h-4 text-slate-950" />
-          <span>Registrar Venta de Producto</span>
+          <span>Registrar Venta de Productos</span>
         </button>
       </div>
 
@@ -283,7 +296,7 @@ export const SalesTab = ({ user }) => {
                           <span>PDF</span>
                         </button>
                         <button
-                          onClick={() => handleSendWhatsApp(s)}
+                          onClick={() => handleSendWhatsAppBatch([s])}
                           className="px-2 py-1 bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 rounded-lg text-[10px] font-bold flex items-center space-x-1"
                         >
                           <Share2 className="w-3 h-3" />
@@ -350,7 +363,7 @@ export const SalesTab = ({ user }) => {
                         <FileText className="w-4 h-4" />
                       </button>
                       <button
-                        onClick={() => handleSendWhatsApp(s)}
+                        onClick={() => handleSendWhatsAppBatch([s])}
                         className="p-1.5 text-emerald-400 hover:bg-emerald-500/10 rounded-lg transition-colors"
                         title="Descargar PDF y Enviar por WhatsApp"
                       >
@@ -374,12 +387,12 @@ export const SalesTab = ({ user }) => {
         </div>
       </div>
 
-      {/* Modal: Registrar Venta */}
+      {/* Modal: Registrar Venta Multi-Producto */}
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title="Registrar Venta de Producto"
-        maxWidth="max-w-lg"
+        title="Registrar Venta de Productos"
+        maxWidth="max-w-2xl"
       >
         <form onSubmit={handleCreateSale} className="space-y-4 text-xs">
           {modalError && (
@@ -388,23 +401,116 @@ export const SalesTab = ({ user }) => {
             </div>
           )}
 
+          {/* Cuadrícula visual de productos con imagen */}
           <div>
-            <label className="block font-bold text-slate-300 mb-1">Producto a Vender *</label>
-            <select
-              value={productId}
-              onChange={(e) => setProductId(e.target.value)}
-              required
-              className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white"
-            >
-              {products.map(p => (
-                <option key={p.id} value={p.id}>
-                  {p.name} - ${p.sale_price.toLocaleString('es-AR')} ARS
-                  {isRedemptionEnabled && p.discount_price != null ? ` (Canje: $${p.discount_price.toLocaleString('es-AR')})` : ''}
-                  {` · Stock: ${p.stock_quantity}`}
-                </option>
-              ))}
-            </select>
+            <label className="block font-bold text-slate-300 mb-2">
+              Seleccionar Productos (toca para agregar al carrito):
+            </label>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-64 overflow-y-auto pr-1">
+              {products.map(p => {
+                const inCart = cartItems.find(i => i.product.id === p.id);
+                const outOfStock = p.stock_quantity <= 0;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    disabled={outOfStock}
+                    onClick={() => toggleOrAddProductToCart(p)}
+                    className={`relative text-left rounded-xl border p-2.5 transition-all flex flex-col justify-between ${
+                      inCart
+                        ? 'bg-amber-500/15 border-amber-500 shadow-md shadow-amber-500/10'
+                        : outOfStock
+                        ? 'bg-slate-950/40 border-slate-800/50 opacity-50 cursor-not-allowed'
+                        : 'bg-slate-950 border-slate-800 hover:border-slate-600'
+                    }`}
+                  >
+                    {inCart && (
+                      <span className="absolute -top-1.5 -right-1.5 bg-amber-500 text-slate-950 font-extrabold text-[10px] px-2 py-0.5 rounded-full shadow">
+                        x{inCart.quantity}
+                      </span>
+                    )}
+                    <div className="w-full h-20 rounded-lg bg-slate-900 border border-slate-800 overflow-hidden mb-2 flex items-center justify-center">
+                      {p.image_url ? (
+                        <img src={p.image_url} alt={p.name} className="w-full h-full object-cover" />
+                      ) : (
+                        <Package className="w-7 h-7 text-slate-600" />
+                      )}
+                    </div>
+                    <div>
+                      <p className="font-bold text-white text-[11px] leading-tight line-clamp-2">{p.name}</p>
+                      <div className="flex items-center justify-between mt-1.5">
+                        <span className="text-amber-400 font-extrabold text-xs">${p.sale_price.toLocaleString('es-AR')}</span>
+                        <span className={`text-[10px] ${p.stock_quantity > 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                          Stk: {p.stock_quantity}
+                        </span>
+                      </div>
+                      {isRedemptionEnabled && p.discount_price != null && (
+                        <span className="text-[10px] text-cyan-400 font-semibold block">
+                          Canje: ${p.discount_price.toLocaleString('es-AR')}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
+
+          {/* Carrito seleccionado */}
+          {cartItems.length > 0 && (
+            <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-amber-400">Productos en esta venta ({cartItems.length})</span>
+                <button type="button" onClick={() => setCartItems([])} className="text-[11px] text-slate-400 hover:text-rose-400">
+                  Vaciar
+                </button>
+              </div>
+              <div className="divide-y divide-slate-800/70">
+                {cartItems.map(item => {
+                  const canRedeemItem =
+                    isRedemptionEnabled &&
+                    item.product.discount_price != null &&
+                    selectedCustomer &&
+                    selectedCustomer.loyalty_points >= pointsRequired;
+                  const unitP = item.redeemPointsDiscount && item.product.discount_price != null
+                    ? item.product.discount_price
+                    : item.product.sale_price;
+
+                  return (
+                    <div key={item.product.id} className="py-2 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="font-bold text-white truncate">{item.product.name}</p>
+                          <p className="text-[11px] text-slate-400">${unitP.toLocaleString('es-AR')} c/u · Subtotal: <strong className="text-amber-400">${(unitP * item.quantity).toLocaleString('es-AR')}</strong></p>
+                        </div>
+                        <div className="flex items-center space-x-1.5">
+                          <button type="button" onClick={() => updateCartQuantity(item.product.id, -1)} className="p-1 bg-slate-800 rounded hover:bg-slate-700 text-white">
+                            <Minus className="w-3 h-3" />
+                          </button>
+                          <span className="font-bold text-white px-1.5">{item.quantity}</span>
+                          <button type="button" onClick={() => updateCartQuantity(item.product.id, 1)} className="p-1 bg-slate-800 rounded hover:bg-slate-700 text-white">
+                            <Plus className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+                      {canRedeemItem && (
+                        <label className="flex items-center space-x-2 text-[11px] text-cyan-300 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={item.redeemPointsDiscount}
+                            onChange={() => toggleCartRedeem(item.product.id)}
+                            className="rounded border-cyan-500 text-cyan-500"
+                          />
+                          <Gift className="w-3.5 h-3.5 text-cyan-400" />
+                          <span>Canjear {pointsRequired} pts (${item.product.discount_price.toLocaleString('es-AR')} c/u)</span>
+                        </label>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Cliente */}
           <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-2.5">
@@ -477,76 +583,44 @@ export const SalesTab = ({ user }) => {
                 </div>
               </>
             )}
-
-            {/* Canje de puntos */}
-            {canUsePointsDiscount && (
-              <label className="flex items-center space-x-2.5 p-2.5 bg-cyan-500/10 border border-cyan-500/30 rounded-lg cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={redeemPointsDiscount}
-                  onChange={(e) => setRedeemPointsDiscount(e.target.checked)}
-                  className="rounded border-cyan-500 text-cyan-500"
-                />
-                <Gift className="w-4 h-4 text-cyan-400 shrink-0" />
-                <span className="text-cyan-300 font-bold">
-                  Canjear {pointsRequired} pts por precio con descuento (${selectedProd.discount_price.toLocaleString('es-AR')} c/u)
-                </span>
-              </label>
-            )}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block font-bold text-slate-300 mb-1">Cantidad *</label>
-              <input
-                type="number"
-                min="1"
-                required
-                value={quantity}
-                onChange={(e) => setQuantity(parseInt(e.target.value) || 1)}
-                className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white text-base font-bold"
-              />
-            </div>
-
+          <div className="grid grid-cols-3 gap-2.5">
             <div>
               <label className="block font-bold text-slate-300 mb-1">Vendido por *</label>
               <select
                 value={barberId}
                 onChange={(e) => setBarberId(e.target.value)}
                 disabled={!isAdmin}
-                className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white disabled:opacity-70"
+                className="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white disabled:opacity-70"
               >
-                <option value="">Venta Directa de Administración</option>
+                <option value="">Administración</option>
                 {barbers.map(b => (
                   <option key={b.id} value={b.id}>{b.full_name}</option>
                 ))}
               </select>
             </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block font-bold text-slate-300 mb-1">¿Quién cobró el dinero? *</label>
+              <label className="block font-bold text-slate-300 mb-1">¿Quién cobró? *</label>
               <select
                 value={collectedBy}
                 onChange={(e) => setCollectedBy(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white"
+                className="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white"
               >
                 <option value="barber">💈 El Barbero</option>
-                <option value="admin">🏢 Administración / Caja</option>
+                <option value="admin">🏢 La Casa</option>
               </select>
             </div>
-
             <div>
               <label className="block font-bold text-slate-300 mb-1">Medio de Pago *</label>
               <select
                 value={paymentMethod}
                 onChange={(e) => setPaymentMethod(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white"
+                className="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white"
               >
                 <option value="cash">💵 Efectivo</option>
-                <option value="transfer_shop">🏦 Transferencia a Barbería</option>
-                <option value="transfer_barber">📱 Transferencia al Barbero</option>
+                <option value="transfer_shop">🏦 Transf. Barbería</option>
+                <option value="transfer_barber">📱 Transf. Barbero</option>
               </select>
             </div>
           </div>
@@ -581,45 +655,45 @@ export const SalesTab = ({ user }) => {
             </button>
             <button
               type="submit"
-              disabled={submitting}
-              className="px-5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl"
+              disabled={submitting || cartItems.length === 0}
+              className="px-5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl disabled:opacity-50"
             >
-              {submitting ? 'Registrando...' : 'Confirmar Venta'}
+              {submitting ? 'Registrando...' : `Confirmar Venta ($${totalAmount.toLocaleString('es-AR')})`}
             </button>
           </div>
         </form>
       </Modal>
 
-      {/* Modal: Venta Exitosa + Factura PDF y WhatsApp */}
-      {createdSale && (
+      {/* Modal: Venta Exitosa + Factura PDF Única y WhatsApp */}
+      {createdBatchSales && createdBatchSales.length > 0 && (
         <Modal
           isOpen={true}
-          onClose={() => setCreatedSale(null)}
+          onClose={() => setCreatedBatchSales(null)}
           title="¡Venta Registrada!"
           maxWidth="max-w-md"
         >
           <div className="space-y-4 text-xs">
-            <div className="p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-xl flex items-center space-x-3">
-              <CheckCircle2 className="w-8 h-8 text-emerald-400 shrink-0" />
-              <div>
-                <p className="text-sm font-bold text-white">{createdSale.product_name} x{createdSale.quantity}</p>
-                <p className="text-emerald-400 font-bold">Total: ${createdSale.total_amount.toLocaleString('es-AR')} ARS</p>
-                {createdSale.customer_name && (
-                  <p className="text-slate-300">Cliente: {createdSale.customer_name}</p>
-                )}
+            <div className="p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-xl space-y-1.5">
+              <div className="flex items-center space-x-2 text-emerald-400 font-bold text-sm">
+                <CheckCircle2 className="w-5 h-5" />
+                <span>Comprobante generado</span>
+              </div>
+              {createdBatchSales.map(s => (
+                <div key={s.id} className="flex justify-between text-slate-200">
+                  <span>{s.product_name} x{s.quantity}</span>
+                  <strong>${s.total_amount.toLocaleString('es-AR')}</strong>
+                </div>
+              ))}
+              <div className="pt-2 border-t border-emerald-500/20 flex justify-between text-white font-extrabold text-sm">
+                <span>TOTAL:</span>
+                <span>${createdBatchSales.reduce((a, b) => a + b.total_amount, 0).toLocaleString('es-AR')} ARS</span>
               </div>
             </div>
-
-            <p className="text-slate-400">
-              {createdSale.customer_phone && createdSale.customer_phone !== 'S/T'
-                ? `Puedes descargar la factura PDF y enviarla directo al WhatsApp del cliente (${createdSale.customer_phone}).`
-                : 'El cliente no tiene número registrado. Puedes descargar la factura PDF y abrir WhatsApp para elegir el contacto.'}
-            </p>
 
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={() => api.downloadSaleInvoicePdf(createdSale.id)}
+                onClick={() => api.downloadBatchInvoicePdf(createdBatchSales.map(s => s.id))}
                 className="py-2.5 px-3 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl flex items-center justify-center space-x-1.5"
               >
                 <FileText className="w-4 h-4 text-amber-400" />
@@ -627,7 +701,7 @@ export const SalesTab = ({ user }) => {
               </button>
               <button
                 type="button"
-                onClick={() => handleSendWhatsApp(createdSale)}
+                onClick={() => handleSendWhatsAppBatch(createdBatchSales)}
                 className="py-2.5 px-3 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold rounded-xl flex items-center justify-center space-x-1.5"
               >
                 <Share2 className="w-4 h-4" />

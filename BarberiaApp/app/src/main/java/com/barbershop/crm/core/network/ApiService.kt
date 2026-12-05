@@ -89,7 +89,10 @@ interface ApiService {
     suspend fun getProductSales(): Response<List<ProductSaleDto>>
 
     @POST("api/product-sales")
-    suspend fun createProductSale(@Body sale: ProductSaleCreateDto): Response<Unit>
+    suspend fun createProductSale(@Body sale: ProductSaleCreateDto): Response<ProductSaleDto>
+
+    @POST("api/product-sales/batch")
+    suspend fun createProductSaleBatch(@Body batch: ProductSaleBatchCreateDto): Response<List<ProductSaleDto>>
 
     // Gastos del Salón
     @GET("api/expenses")

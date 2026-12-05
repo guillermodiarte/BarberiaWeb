@@ -125,6 +125,7 @@ class ProductBase(BaseModel):
     cost_price: float = 0.0
     sale_price: float = 0.0
     discount_price: Optional[float] = None
+    image_url: Optional[str] = None
     stock_quantity: int = 0
     min_stock_alert: int = 5
     unit: str = "unidades"
@@ -140,6 +141,7 @@ class ProductUpdate(BaseModel):
     cost_price: Optional[float] = None
     sale_price: Optional[float] = None
     discount_price: Optional[float] = None
+    image_url: Optional[str] = None
     stock_quantity: Optional[int] = None
     min_stock_alert: Optional[int] = None
     unit: Optional[str] = None
@@ -228,6 +230,21 @@ class ProductSaleCreate(BaseModel):
     collected_by: str  # "barber" | "admin"
     payment_method: str  # "cash" | "transfer_shop" | "transfer_barber"
     redeem_points_discount: Optional[bool] = False
+    notes: Optional[str] = None
+
+class ProductSaleBatchItem(BaseModel):
+    product_id: int
+    quantity: int = 1
+    redeem_points_discount: Optional[bool] = False
+
+class ProductSaleBatchCreate(BaseModel):
+    items: List[ProductSaleBatchItem]
+    barber_id: Optional[int] = None
+    customer_id: Optional[int] = None
+    customer_name: Optional[str] = None
+    customer_phone: Optional[str] = None
+    collected_by: str  # "barber" | "admin"
+    payment_method: str  # "cash" | "transfer_shop" | "transfer_barber"
     notes: Optional[str] = None
 
 class ProductSaleOut(BaseModel):

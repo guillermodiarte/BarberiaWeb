@@ -29,9 +29,15 @@ try:
             conn.execute(text("ALTER TABLE service_records ADD COLUMN receipt_url VARCHAR(500)"))
             conn.commit()
     prod_cols = [c["name"] for c in inspector.get_columns("products")]
-    if "discount_price" not in prod_cols:
-        with engine.connect() as conn:
+    with engine.connect() as conn:
+        p_changed = False
+        if "discount_price" not in prod_cols:
             conn.execute(text("ALTER TABLE products ADD COLUMN discount_price FLOAT"))
+            p_changed = True
+        if "image_url" not in prod_cols:
+            conn.execute(text("ALTER TABLE products ADD COLUMN image_url VARCHAR(500)"))
+            p_changed = True
+        if p_changed:
             conn.commit()
     ps_cols = [c["name"] for c in inspector.get_columns("product_sales")]
     with engine.connect() as conn:

@@ -77,6 +77,7 @@ class Product(Base):
     cost_price = Column(Float, default=0.0, nullable=False)  # ARS
     sale_price = Column(Float, default=0.0, nullable=False)  # ARS (applicable for resale)
     discount_price = Column(Float, nullable=True)  # ARS (price when redeeming loyalty points)
+    image_url = Column(String(500), nullable=True)
     stock_quantity = Column(Integer, default=0, nullable=False)
     min_stock_alert = Column(Integer, default=5, nullable=False)
     unit = Column(String(50), default="unidades", nullable=False)  # "unidades", "ml", "packs"

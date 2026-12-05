@@ -246,9 +246,11 @@ fun AppNavHost(
                         navController.navigate(Screen.Servicios.route)
                     }
 
-                    DrawerMenuItem(title = "Inventario & Stock", icon = Icons.Default.Inventory2, selected = currentRoute == Screen.Inventario.route) {
-                        coroutineScope.launch { drawerState.close() }
-                        navController.navigate(Screen.Inventario.route)
+                    if (isAdmin) {
+                        DrawerMenuItem(title = "Inventario & Stock", icon = Icons.Default.Inventory2, selected = currentRoute == Screen.Inventario.route) {
+                            coroutineScope.launch { drawerState.close() }
+                            navController.navigate(Screen.Inventario.route)
+                        }
                     }
 
                     DrawerMenuItem(title = "Ventas de Productos", icon = Icons.Default.ShoppingBag, selected = currentRoute == Screen.Ventas.route) {

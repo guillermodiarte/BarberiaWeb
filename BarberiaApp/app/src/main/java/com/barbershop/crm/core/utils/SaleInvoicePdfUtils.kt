@@ -19,14 +19,23 @@ object SaleInvoicePdfUtils {
         context: Context,
         sale: ProductSaleDto,
         salonName: String
+    ): Uri? = generateBatchInvoicePdf(context, listOf(sale), salonName)
+
+    fun generateBatchInvoicePdf(
+        context: Context,
+        sales: List<ProductSaleDto>,
+        salonName: String
     ): Uri? {
+        if (sales.isEmpty()) return null
+        val first = sales.first()
         return try {
             val invoicesDir = File(context.filesDir, "invoices")
             if (!invoicesDir.exists()) invoicesDir.mkdirs()
 
-            val pdfFile = File(invoicesDir, "factura_venta_${sale.id}.pdf")
+            val pdfFile = File(invoicesDir, "factura_venta_${first.id}.pdf")
             val doc = PdfDocument()
-            val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create()
+            val pageHeight = maxOf(842, 340 + sales.size * 58)
+            val pageInfo = PdfDocument.PageInfo.Builder(595, pageHeight, 1).create()
             val page = doc.startPage(pageInfo)
             val canvas = page.canvas
 
@@ -68,18 +77,18 @@ object SaleInvoicePdfUtils {
             canvas.drawRect(0f, 0f, 595f, 110f, headerPaint)
             canvas.drawText(salonName, 36f, 48f, titlePaint)
             canvas.drawText("Comprobante de Venta", 36f, 72f, whiteSubPaint)
-            canvas.drawText("FACTURA #${sale.id.toString().padStart(5, '0')}", 410f, 46f, whiteBoldPaint)
-            canvas.drawText(sale.createdAt.take(16).replace("T", " "), 410f, 68f, whiteSubPaint)
+            canvas.drawText("FACTURA #${first.id.toString().padStart(5, '0')}", 410f, 46f, whiteBoldPaint)
+            canvas.drawText(first.createdAt.take(16).replace("T", " "), 410f, 68f, whiteSubPaint)
 
             var y = 150f
             canvas.drawText("DATOS DEL CLIENTE", 36f, y, sectionPaint)
             y += 24f
-            canvas.drawText("Cliente: ${sale.customerName ?: "Cliente Ocasional"}", 36f, y, bodyPaint)
+            canvas.drawText("Cliente: ${first.customerName ?: "Cliente Ocasional"}", 36f, y, bodyPaint)
             y += 20f
-            val phoneTxt = if (!sale.customerPhone.isNullOrBlank() && sale.customerPhone != "S/T") sale.customerPhone else "No registrado"
+            val phoneTxt = if (!first.customerPhone.isNullOrBlank() && first.customerPhone != "S/T") first.customerPhone else "No registrado"
             canvas.drawText("Teléfono: $phoneTxt", 36f, y, bodyPaint)
             y += 20f
-            canvas.drawText("Vendedor: ${sale.barberName ?: "Administración"}", 36f, y, bodyPaint)
+            canvas.drawText("Vendedor: ${first.barberName ?: "Administración"}", 36f, y, bodyPaint)
 
             y += 28f
             canvas.drawLine(36f, y, 559f, y, linePaint)
@@ -87,30 +96,36 @@ object SaleInvoicePdfUtils {
 
             canvas.drawText("DETALLE DE COMPRA", 36f, y, sectionPaint)
             y += 26f
-            canvas.drawText("${sale.productName ?: "Producto"}  x${sale.quantity}", 36f, y, bodyPaint)
-            canvas.drawText(formatPrice(sale.totalAmount), 450f, y, sectionPaint)
-            y += 20f
-            canvas.drawText("Precio unitario: ${formatPrice(sale.unitPrice)}", 36f, y, bodyPaint)
 
-            if (sale.usedPointsDiscount) {
-                y += 22f
-                val promoPaint = Paint().apply {
-                    color = Color.parseColor("#059669")
-                    textSize = 11f
-                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            var grandTotal = 0.0
+            for (sale in sales) {
+                canvas.drawText("${sale.productName ?: "Producto"}  x${sale.quantity}", 36f, y, bodyPaint)
+                canvas.drawText(formatPrice(sale.totalAmount), 450f, y, sectionPaint)
+                y += 18f
+                canvas.drawText("Precio unitario: ${formatPrice(sale.unitPrice)}", 36f, y, bodyPaint)
+
+                if (sale.usedPointsDiscount) {
+                    y += 18f
+                    val promoPaint = Paint().apply {
+                        color = Color.parseColor("#059669")
+                        textSize = 11f
+                        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                    }
+                    canvas.drawText("* Descuento aplicado (-${sale.pointsRedeemed} pts)", 36f, y, promoPaint)
                 }
-                canvas.drawText("* Descuento aplicado por canje de ${sale.pointsRedeemed} pts", 36f, y, promoPaint)
+                grandTotal += sale.totalAmount
+                y += 24f
             }
 
-            y += 30f
+            y += 10f
             canvas.drawLine(36f, y, 559f, y, linePaint)
             y += 32f
 
-            val payLabel = if (sale.paymentMethod == "cash") "Efectivo" else "Transferencia"
+            val payLabel = if (first.paymentMethod == "cash") "Efectivo" else "Transferencia"
             canvas.drawText("Método de pago: $payLabel", 36f, y, bodyPaint)
-            canvas.drawText("TOTAL: ${formatPrice(sale.totalAmount)}", 340f, y, totalPaint)
+            canvas.drawText("TOTAL: ${formatPrice(grandTotal)}", 340f, y, totalPaint)
 
-            canvas.drawText("Gracias por su compra — Comprobante interno no fiscal.", 36f, 790f, whiteSubPaint.apply { color = Color.GRAY })
+            canvas.drawText("Gracias por su compra — Comprobante interno no fiscal.", 36f, pageHeight - 40f, whiteSubPaint.apply { color = Color.GRAY })
 
             doc.finishPage(page)
             FileOutputStream(pdfFile).use { out ->

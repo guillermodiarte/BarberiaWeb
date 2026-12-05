@@ -111,6 +111,7 @@ class BarberRepository(private val context: Context) {
                         category = it.category,
                         salePrice = it.salePrice,
                         discountPrice = it.discountPrice,
+                        imageUrl = it.imageUrl,
                         costPrice = it.costPrice,
                         stockQuantity = it.stockQuantity,
                         minStockAlert = it.minStockAlert,
@@ -458,6 +459,39 @@ class BarberRepository(private val context: Context) {
                     collectedBy = collectedBy,
                     paymentMethod = paymentMethod,
                     redeemPointsDiscount = redeemPointsDiscount
+                )
+            )
+            if (resp.isSuccessful && resp.body() != null) {
+                refreshProducts()
+                refreshCustomers()
+                Result.success(resp.body()!!)
+            } else {
+                Result.failure(Exception("Error al registrar venta (${resp.code()})"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun sellProductsBatch(
+        items: List<ProductSaleBatchItemDto>,
+        barberId: Int?,
+        customerId: Int?,
+        customerName: String? = null,
+        customerPhone: String? = null,
+        collectedBy: String,
+        paymentMethod: String
+    ): Result<List<ProductSaleDto>> {
+        return try {
+            val resp = networkClient.getApiService().createProductSaleBatch(
+                ProductSaleBatchCreateDto(
+                    items = items,
+                    barberId = barberId,
+                    customerId = customerId,
+                    customerName = customerName,
+                    customerPhone = customerPhone,
+                    collectedBy = collectedBy,
+                    paymentMethod = paymentMethod
                 )
             )
             if (resp.isSuccessful && resp.body() != null) {

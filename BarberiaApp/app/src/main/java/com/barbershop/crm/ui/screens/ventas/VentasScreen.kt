@@ -14,19 +14,31 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.barbershop.crm.core.database.entities.CustomerEntity
 import com.barbershop.crm.core.database.entities.ProductEntity
 import com.barbershop.crm.core.session.SessionManager
 import com.barbershop.crm.core.utils.SaleInvoicePdfUtils
 import com.barbershop.crm.core.utils.formatPrice
+import com.barbershop.crm.data.models.ProductSaleBatchItemDto
 import com.barbershop.crm.data.models.ProductSaleDto
 import com.barbershop.crm.data.repository.BarberRepository
 import com.barbershop.crm.ui.screens.cortes.PaymentOptionChip
 import com.barbershop.crm.ui.theme.*
 import kotlinx.coroutines.launch
+
+data class CartProductItem(
+    val product: ProductEntity,
+    val quantity: Int = 1,
+    val redeemPointsDiscount: Boolean = false
+)
 
 @Composable
 fun VentasScreen(
@@ -41,13 +53,13 @@ fun VentasScreen(
 
     val role by sessionManager.roleFlow.collectAsState(initial = "barber")
     val salonName by sessionManager.salonNameFlow.collectAsState(initial = "BarberShop Elite")
+    val tenantUrl by sessionManager.tenantUrlFlow.collectAsState(initial = SessionManager.DEFAULT_TENANT_URL)
     val redemptionEnabled by sessionManager.productPointsEnabledFlow.collectAsState(initial = false)
     val pointsRequired by sessionManager.pointsForProductDiscountFlow.collectAsState(initial = 50)
     val commType by sessionManager.productCommissionTypeFlow.collectAsState(initial = "percentage")
     val commValue by sessionManager.productCommissionValueFlow.collectAsState(initial = 10.0)
 
-    var selectedProduct by remember { mutableStateOf<ProductEntity?>(null) }
-    var quantity by remember { mutableStateOf(1) }
+    var cartItems by remember { mutableStateOf<List<CartProductItem>>(emptyList()) }
     var paymentMethod by remember { mutableStateOf("cash") }
 
     // Cliente existente o nuevo
@@ -55,20 +67,13 @@ fun VentasScreen(
     var customerPhone by remember { mutableStateOf("") }
     var selectedCustomer by remember { mutableStateOf<CustomerEntity?>(null) }
     var suggestedCustomers by remember { mutableStateOf<List<CustomerEntity>>(emptyList()) }
-    var redeemPointsDiscount by remember { mutableStateOf(false) }
 
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var submitting by remember { mutableStateOf(false) }
 
     // Diálogo de factura PDF y WhatsApp post-venta
-    var completedSale by remember { mutableStateOf<ProductSaleDto?>(null) }
+    var completedBatchSales by remember { mutableStateOf<List<ProductSaleDto>?>(null) }
     var completedPdfUri by remember { mutableStateOf<Uri?>(null) }
-
-    LaunchedEffect(products) {
-        if (selectedProduct == null && products.isNotEmpty()) {
-            selectedProduct = products.first()
-        }
-    }
 
     LaunchedEffect(customerQuery) {
         if (customerQuery.length >= 2 && selectedCustomer == null) {
@@ -78,23 +83,47 @@ fun VentasScreen(
         }
     }
 
-    val canUseDiscount = redemptionEnabled &&
-        selectedProduct?.discountPrice != null &&
-        selectedCustomer != null &&
-        selectedCustomer!!.loyaltyPoints >= pointsRequired
-
-    LaunchedEffect(canUseDiscount) {
-        if (!canUseDiscount) redeemPointsDiscount = false
+    LaunchedEffect(selectedCustomer, redemptionEnabled, pointsRequired) {
+        if (!redemptionEnabled || selectedCustomer == null || selectedCustomer!!.loyaltyPoints < pointsRequired) {
+            cartItems = cartItems.map { it.copy(redeemPointsDiscount = false) }
+        }
     }
 
-    val unitPrice = when {
-        selectedProduct == null -> 0.0
-        redeemPointsDiscount && selectedProduct!!.discountPrice != null -> selectedProduct!!.discountPrice!!
-        else -> selectedProduct!!.salePrice
+    fun toggleOrAddProduct(p: ProductEntity) {
+        if (p.stockQuantity <= 0) return
+        val existing = cartItems.find { it.product.id == p.id }
+        cartItems = if (existing != null) {
+            if (existing.quantity < p.stockQuantity) {
+                cartItems.map { if (it.product.id == p.id) it.copy(quantity = it.quantity + 1) else it }
+            } else {
+                cartItems
+            }
+        } else {
+            cartItems + CartProductItem(p, 1, false)
+        }
     }
-    val totalSale = unitPrice * quantity
+
+    fun updateQty(prodId: Int, delta: Int) {
+        cartItems = cartItems.mapNotNull { item ->
+            if (item.product.id != prodId) return@mapNotNull item
+            val next = item.quantity + delta
+            if (next <= 0) null
+            else if (next > item.product.stockQuantity) item
+            else item.copy(quantity = next)
+        }
+    }
+
+    val totalSale = cartItems.sumOf { item ->
+        val unit = if (item.redeemPointsDiscount && item.product.discountPrice != null) {
+            item.product.discountPrice!!
+        } else {
+            item.product.salePrice
+        }
+        unit * item.quantity
+    }
+
     val isBarberSeller = role == "barber"
-    val estimatedCommission = if (isBarberSeller) {
+    val estimatedCommission = if (isBarberSeller && totalSale > 0) {
         if (commType == "fixed") minOf(totalSale, commValue) else totalSale * (commValue / 100.0)
     } else 0.0
 
@@ -111,6 +140,11 @@ fun VentasScreen(
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = Slate50
+            )
+            Text(
+                text = "Toca uno o varios productos para agregarlos a la venta",
+                style = MaterialTheme.typography.bodySmall,
+                color = Slate400
             )
         }
 
@@ -131,62 +165,220 @@ fun VentasScreen(
             }
         }
 
-        // 1. PRODUCTO
-        item {
-            Text(text = "Seleccionar Producto:", color = Slate200, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        // 1. CUADRÍCULA DE PRODUCTOS CON IMÁGENES
+        if (products.isEmpty()) {
+            item { Text(text = "No hay productos de reventa disponibles.", color = Slate400) }
+        } else {
+            val rows = products.chunked(2)
+            items(rows.size) { rowIndex ->
+                val rowProducts = rows[rowIndex]
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    rowProducts.forEach { p ->
+                        val inCart = cartItems.find { it.product.id == p.id }
+                        val outOfStock = p.stockQuantity <= 0
+                        val fullImageUrl = p.imageUrl?.let { raw ->
+                            if (raw.startsWith("http")) raw
+                            else "${tenantUrl.trimEnd('/')}/${raw.trimStart('/')}"
+                        }
+
+                        Card(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable(enabled = !outOfStock) { toggleOrAddProduct(p) },
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (inCart != null) Amber500.copy(alpha = 0.14f) else Slate900
+                            ),
+                            border = if (inCart != null) BorderStroke(1.5.dp, Amber500) else BorderStroke(1.dp, Slate800),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.padding(10.dp)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(90.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(Slate950),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (fullImageUrl != null) {
+                                            AsyncImage(
+                                                model = fullImageUrl,
+                                                contentDescription = p.name,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        } else {
+                                            Icon(
+                                                Icons.Default.Inventory2,
+                                                contentDescription = null,
+                                                tint = Slate400.copy(alpha = 0.5f),
+                                                modifier = Modifier.size(32.dp)
+                                            )
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        text = p.name,
+                                        color = if (inCart != null) Amber400 else Slate50,
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        minLines = 2
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = formatPrice(p.salePrice),
+                                            color = Amber400,
+                                            fontWeight = FontWeight.Bold,
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                        Text(
+                                            text = "Stk: ${p.stockQuantity}",
+                                            color = if (p.stockQuantity > 0) Emerald500 else Rose500,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                    if (redemptionEnabled && p.discountPrice != null) {
+                                        Text(
+                                            text = "Canje: ${formatPrice(p.discountPrice)}",
+                                            color = Cyan400,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+
+                                if (inCart != null) {
+                                    Surface(
+                                        color = Amber500,
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(6.dp)
+                                    ) {
+                                        Text(
+                                            text = "x${inCart.quantity}",
+                                            color = Slate950,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 11.sp,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (rowProducts.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
         }
 
-        if (products.isEmpty()) {
-            item { Text(text = "No hay productos de reventa en inventario.", color = Slate400) }
-        } else {
-            items(products.size) { index ->
-                val p = products[index]
-                val isSelected = selectedProduct?.id == p.id
-
+        // 2. CARRITO DE PRODUCTOS SELECCIONADOS
+        if (cartItems.isNotEmpty()) {
+            item {
                 Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { selectedProduct = p },
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (isSelected) Amber500.copy(alpha = 0.15f) else Slate900
-                    ),
-                    border = if (isSelected) BorderStroke(1.dp, Amber500) else null,
-                    shape = RoundedCornerShape(12.dp)
+                    colors = CardDefaults.cardColors(containerColor = Slate900),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, Amber500.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
-                                text = p.name,
-                                color = if (isSelected) Amber400 else Slate50,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Stock: ${p.stockQuantity}",
-                                color = if (p.stockQuantity > 0) Emerald500 else Rose500,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                text = formatPrice(p.salePrice),
+                                text = "Carrito (${cartItems.size} producto${if (cartItems.size != 1) "s" else ""})",
                                 color = Amber400,
                                 fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.titleMedium
+                                style = MaterialTheme.typography.titleSmall
                             )
-                            if (redemptionEnabled && p.discountPrice != null) {
-                                Text(
-                                    text = "Canje: ${formatPrice(p.discountPrice)}",
-                                    color = Cyan400,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
+                            TextButton(
+                                onClick = { cartItems = emptyList() },
+                                contentPadding = PaddingValues(0.dp)
+                            ) {
+                                Text("Vaciar", color = Rose500, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+
+                        cartItems.forEach { item ->
+                            val canRedeemItem = redemptionEnabled &&
+                                item.product.discountPrice != null &&
+                                selectedCustomer != null &&
+                                selectedCustomer!!.loyaltyPoints >= pointsRequired
+                            val unitP = if (item.redeemPointsDiscount && item.product.discountPrice != null) {
+                                item.product.discountPrice!!
+                            } else {
+                                item.product.salePrice
+                            }
+
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(item.product.name, color = Slate50, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+                                        Text(
+                                            text = "${formatPrice(unitP)} c/u · Sub: ${formatPrice(unitP * item.quantity)}",
+                                            color = Slate400,
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        IconButton(onClick = { updateQty(item.product.id, -1) }, modifier = Modifier.size(30.dp)) {
+                                            Icon(Icons.Default.RemoveCircleOutline, contentDescription = "Restar", tint = Slate300, modifier = Modifier.size(18.dp))
+                                        }
+                                        Text("${item.quantity}", color = Slate50, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp))
+                                        IconButton(onClick = { updateQty(item.product.id, 1) }, modifier = Modifier.size(30.dp)) {
+                                            Icon(Icons.Default.AddCircleOutline, contentDescription = "Sumar", tint = Amber400, modifier = Modifier.size(18.dp))
+                                        }
+                                    }
+                                }
+
+                                if (canRedeemItem) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.clickable {
+                                            cartItems = cartItems.map {
+                                                if (it.product.id == item.product.id) it.copy(redeemPointsDiscount = !it.redeemPointsDiscount) else it
+                                            }
+                                        }
+                                    ) {
+                                        Checkbox(
+                                            checked = item.redeemPointsDiscount,
+                                            onCheckedChange = { checked ->
+                                                cartItems = cartItems.map {
+                                                    if (it.product.id == item.product.id) it.copy(redeemPointsDiscount = checked) else it
+                                                }
+                                            },
+                                            colors = CheckboxDefaults.colors(checkedColor = Cyan400)
+                                        )
+                                        Text(
+                                            text = "Canjear $pointsRequired pts (${formatPrice(item.product.discountPrice!!)} c/u)",
+                                            color = Cyan400,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                                Divider(color = Slate800, modifier = Modifier.padding(top = 4.dp))
                             }
                         }
                     }
@@ -194,7 +386,7 @@ fun VentasScreen(
             }
         }
 
-        // 2. CLIENTE (EXISTENTE O NUEVO)
+        // 3. CLIENTE (EXISTENTE O NUEVO)
         item {
             Text(text = "Cliente (Opcional):", color = Slate200, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(6.dp))
@@ -297,68 +489,7 @@ fun VentasScreen(
             }
         }
 
-        // CANJE DE PUNTOS POR DESCUENTO
-        if (canUseDiscount) {
-            item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = Cyan500.copy(alpha = 0.12f)),
-                    border = BorderStroke(1.dp, Cyan500.copy(alpha = 0.4f)),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { redeemPointsDiscount = !redeemPointsDiscount }
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(
-                            checked = redeemPointsDiscount,
-                            onCheckedChange = { redeemPointsDiscount = it },
-                            colors = CheckboxDefaults.colors(checkedColor = Cyan400)
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Canjear $pointsRequired pts por descuento",
-                                color = Cyan400,
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            Text(
-                                text = "Precio unitario con descuento: ${formatPrice(selectedProduct!!.discountPrice!!)}",
-                                color = Slate300,
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // 3. CANTIDAD Y PAGO
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(text = "Cantidad:", color = Slate200, fontWeight = FontWeight.Bold)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(
-                        onClick = { if (quantity > 1) quantity-- },
-                        shape = RoundedCornerShape(8.dp)
-                    ) { Text("-", color = Slate50, fontWeight = FontWeight.Bold) }
-                    Text(text = "  $quantity  ", color = Slate50, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
-                    OutlinedButton(
-                        onClick = { quantity++ },
-                        shape = RoundedCornerShape(8.dp)
-                    ) { Text("+", color = Slate50, fontWeight = FontWeight.Bold) }
-                }
-            }
-        }
-
+        // 4. MÉTODO DE PAGO
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -379,7 +510,7 @@ fun VentasScreen(
             }
         }
 
-        // RESUMEN DE COMISIÓN Y TOTAL
+        // 5. RESUMEN DE COMISIÓN Y TOTAL
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = Slate900),
@@ -391,7 +522,7 @@ fun VentasScreen(
                         Text("Total a cobrar:", color = Slate400, style = MaterialTheme.typography.bodySmall)
                         Text(formatPrice(totalSale), color = Slate50, fontWeight = FontWeight.Bold)
                     }
-                    if (isBarberSeller) {
+                    if (isBarberSeller && totalSale > 0) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(
                                 text = if (commType == "fixed") "Tu comisión (Fija):" else "Tu comisión (${commValue.toInt()}%):",
@@ -405,43 +536,47 @@ fun VentasScreen(
             }
         }
 
-        // BOTÓN COBRAR
+        // 6. BOTÓN COBRAR
         item {
             Button(
                 onClick = {
-                    if (selectedProduct != null) {
+                    if (cartItems.isNotEmpty()) {
                         submitting = true
                         errorMessage = null
                         coroutineScope.launch {
                             val barberId = sessionManager.getUserId()
-                            val res = repository.sellProduct(
-                                productId = selectedProduct!!.id,
+                            val batchItems = cartItems.map {
+                                ProductSaleBatchItemDto(
+                                    productId = it.product.id,
+                                    quantity = it.quantity,
+                                    redeemPointsDiscount = it.redeemPointsDiscount
+                                )
+                            }
+                            val res = repository.sellProductsBatch(
+                                items = batchItems,
                                 barberId = if (barberId > 0) barberId else null,
                                 customerId = selectedCustomer?.id,
                                 customerName = if (selectedCustomer == null) customerQuery.ifBlank { null } else null,
                                 customerPhone = if (selectedCustomer == null) customerPhone.ifBlank { null } else null,
-                                quantity = quantity,
                                 collectedBy = "barber",
-                                paymentMethod = paymentMethod,
-                                redeemPointsDiscount = redeemPointsDiscount
+                                paymentMethod = paymentMethod
                             )
                             submitting = false
-                            res.onSuccess { saleDto ->
-                                val pdfUri = SaleInvoicePdfUtils.generateInvoicePdf(context, saleDto, salonName)
-                                completedSale = saleDto
+                            res.onSuccess { salesList ->
+                                val pdfUri = SaleInvoicePdfUtils.generateBatchInvoicePdf(context, salesList, salonName)
+                                completedBatchSales = salesList
                                 completedPdfUri = pdfUri
-                                quantity = 1
+                                cartItems = emptyList()
                                 selectedCustomer = null
                                 customerQuery = ""
                                 customerPhone = ""
-                                redeemPointsDiscount = false
                             }.onFailure { err ->
                                 errorMessage = err.message ?: "Error al registrar venta"
                             }
                         }
                     }
                 },
-                enabled = !submitting && selectedProduct != null,
+                enabled = !submitting && cartItems.isNotEmpty(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
@@ -465,27 +600,38 @@ fun VentasScreen(
         }
     }
 
-    // DIÁLOGO POST-VENTA: FACTURA PDF Y ENVÍO POR WHATSAPP
-    if (completedSale != null) {
-        val sale = completedSale!!
+    // DIÁLOGO POST-VENTA: FACTURA PDF ÚNICA Y WHATSAPP
+    if (!completedBatchSales.isNullOrEmpty()) {
+        val salesList = completedBatchSales!!
+        val first = salesList.first()
+        val grandTotal = salesList.sumOf { it.totalAmount }
+
         AlertDialog(
-            onDismissRequest = { completedSale = null },
+            onDismissRequest = { completedBatchSales = null },
             title = { Text("¡Venta Registrada!", color = Emerald500, fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "${sale.productName ?: "Producto"} x${sale.quantity} — ${formatPrice(sale.totalAmount)}",
-                        color = Slate50,
-                        fontWeight = FontWeight.Bold
-                    )
-                    if (!sale.customerName.isNullOrBlank()) {
-                        Text("Cliente: ${sale.customerName}", color = Slate300, style = MaterialTheme.typography.bodySmall)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    salesList.forEach { s ->
+                        Text(
+                            text = "• ${s.productName ?: "Producto"} x${s.quantity} — ${formatPrice(s.totalAmount)}",
+                            color = Slate50,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                     Text(
-                        text = if (!sale.customerPhone.isNullOrBlank() && sale.customerPhone != "S/T") {
-                            "Factura PDF lista para enviar al WhatsApp (${sale.customerPhone})."
+                        text = "Total: ${formatPrice(grandTotal)}",
+                        color = Amber400,
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (!first.customerName.isNullOrBlank()) {
+                        Text("Cliente: ${first.customerName}", color = Slate300, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(
+                        text = if (!first.customerPhone.isNullOrBlank() && first.customerPhone != "S/T") {
+                            "Factura PDF lista para enviar al WhatsApp (${first.customerPhone})."
                         } else {
-                            "Factura PDF generada. El cliente no brindó teléfono: al tocar WhatsApp podrás elegir el contacto."
+                            "Factura PDF generada. Al tocar WhatsApp podrás elegir el contacto."
                         },
                         color = Slate400,
                         style = MaterialTheme.typography.bodySmall
@@ -497,8 +643,9 @@ fun VentasScreen(
                     onClick = {
                         val uri = completedPdfUri
                         if (uri != null) {
-                            val msg = "Hola${sale.customerName?.let { " $it" } ?: ""}! Te compartimos tu factura de compra en $salonName por ${formatPrice(sale.totalAmount)}."
-                            SaleInvoicePdfUtils.sharePdfViaWhatsApp(context, uri, sale.customerPhone, msg)
+                            val itemsMsg = salesList.joinToString("\n") { "• ${it.productName} x${it.quantity}" }
+                            val msg = "Hola${first.customerName?.let { " $it" } ?: ""}! Tu comprobante de compra en $salonName:\n$itemsMsg\nTotal: ${formatPrice(grandTotal)}"
+                            SaleInvoicePdfUtils.sharePdfViaWhatsApp(context, uri, first.customerPhone, msg)
                         } else {
                             Toast.makeText(context, "No se pudo generar el PDF", Toast.LENGTH_SHORT).show()
                         }
@@ -517,7 +664,7 @@ fun VentasScreen(
                             Text("Ver PDF", color = Amber400)
                         }
                     }
-                    TextButton(onClick = { completedSale = null }) {
+                    TextButton(onClick = { completedBatchSales = null }) {
                         Text("Cerrar", color = Slate400)
                     }
                 }

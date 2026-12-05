@@ -122,6 +122,7 @@ data class ProductDto(
     val category: String,
     @SerializedName("sale_price") val salePrice: Double,
     @SerializedName("discount_price") val discountPrice: Double? = null,
+    @SerializedName("image_url") val imageUrl: String? = null,
     @SerializedName("cost_price") val costPrice: Double,
     @SerializedName("stock_quantity") val stockQuantity: Int,
     @SerializedName("min_stock_alert") val minStockAlert: Int,
@@ -134,6 +135,7 @@ data class ProductCreateDto(
     val category: String = "resale",
     @SerializedName("sale_price") val salePrice: Double,
     @SerializedName("discount_price") val discountPrice: Double? = null,
+    @SerializedName("image_url") val imageUrl: String? = null,
     @SerializedName("cost_price") val costPrice: Double = 0.0,
     @SerializedName("stock_quantity") val stockQuantity: Int,
     @SerializedName("min_stock_alert") val minStockAlert: Int = 5
@@ -149,6 +151,23 @@ data class ProductSaleCreateDto(
     @SerializedName("collected_by") val collectedBy: String,
     @SerializedName("payment_method") val paymentMethod: String,
     @SerializedName("redeem_points_discount") val redeemPointsDiscount: Boolean = false,
+    val notes: String? = null
+)
+
+data class ProductSaleBatchItemDto(
+    @SerializedName("product_id") val productId: Int,
+    val quantity: Int,
+    @SerializedName("redeem_points_discount") val redeemPointsDiscount: Boolean = false
+)
+
+data class ProductSaleBatchCreateDto(
+    val items: List<ProductSaleBatchItemDto>,
+    @SerializedName("barber_id") val barberId: Int?,
+    @SerializedName("customer_id") val customerId: Int? = null,
+    @SerializedName("customer_name") val customerName: String? = null,
+    @SerializedName("customer_phone") val customerPhone: String? = null,
+    @SerializedName("collected_by") val collectedBy: String,
+    @SerializedName("payment_method") val paymentMethod: String,
     val notes: String? = null
 )
 
