@@ -7,6 +7,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -21,6 +24,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.barbershop.crm.core.database.entities.CustomerEntity
 import com.barbershop.crm.core.database.entities.ProductEntity
@@ -40,6 +45,7 @@ data class CartProductItem(
     val redeemPointsDiscount: Boolean = false
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VentasScreen(
     repository: BarberRepository,
@@ -60,6 +66,7 @@ fun VentasScreen(
     val commValue by sessionManager.productCommissionValueFlow.collectAsState(initial = 10.0)
 
     var cartItems by remember { mutableStateOf<List<CartProductItem>>(emptyList()) }
+    var showProductPicker by remember { mutableStateOf(false) }
     var paymentMethod by remember { mutableStateOf("cash") }
 
     // Cliente existente o nuevo
@@ -142,7 +149,7 @@ fun VentasScreen(
                 color = Slate50
             )
             Text(
-                text = "Toca uno o varios productos para agregarlos a la venta",
+                text = "Selecciona productos del catálogo, asocia al cliente y genera la factura PDF",
                 style = MaterialTheme.typography.bodySmall,
                 color = Slate400
             )
@@ -165,125 +172,28 @@ fun VentasScreen(
             }
         }
 
-        // 1. CUADRÍCULA DE PRODUCTOS CON IMÁGENES
-        if (products.isEmpty()) {
-            item { Text(text = "No hay productos de reventa disponibles.", color = Slate400) }
-        } else {
-            val rows = products.chunked(2)
-            items(rows.size) { rowIndex ->
-                val rowProducts = rows[rowIndex]
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    rowProducts.forEach { p ->
-                        val inCart = cartItems.find { it.product.id == p.id }
-                        val outOfStock = p.stockQuantity <= 0
-                        val fullImageUrl = p.imageUrl?.let { raw ->
-                            if (raw.startsWith("http")) raw
-                            else "${tenantUrl.trimEnd('/')}/${raw.trimStart('/')}"
-                        }
-
-                        Card(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable(enabled = !outOfStock) { toggleOrAddProduct(p) },
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (inCart != null) Amber500.copy(alpha = 0.14f) else Slate900
-                            ),
-                            border = if (inCart != null) BorderStroke(1.5.dp, Amber500) else BorderStroke(1.dp, Slate800),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Box(modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(10.dp)) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(90.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(Slate950),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        if (fullImageUrl != null) {
-                                            AsyncImage(
-                                                model = fullImageUrl,
-                                                contentDescription = p.name,
-                                                contentScale = ContentScale.Crop,
-                                                modifier = Modifier.fillMaxSize()
-                                            )
-                                        } else {
-                                            Icon(
-                                                Icons.Default.Inventory2,
-                                                contentDescription = null,
-                                                tint = Slate400.copy(alpha = 0.5f),
-                                                modifier = Modifier.size(32.dp)
-                                            )
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(
-                                        text = p.name,
-                                        color = if (inCart != null) Amber400 else Slate50,
-                                        fontWeight = FontWeight.Bold,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        minLines = 2
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = formatPrice(p.salePrice),
-                                            color = Amber400,
-                                            fontWeight = FontWeight.Bold,
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                        Text(
-                                            text = "Stk: ${p.stockQuantity}",
-                                            color = if (p.stockQuantity > 0) Emerald500 else Rose500,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
-                                    if (redemptionEnabled && p.discountPrice != null) {
-                                        Text(
-                                            text = "Canje: ${formatPrice(p.discountPrice)}",
-                                            color = Cyan400,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                }
-
-                                if (inCart != null) {
-                                    Surface(
-                                        color = Amber500,
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .padding(6.dp)
-                                    ) {
-                                        Text(
-                                            text = "x${inCart.quantity}",
-                                            color = Slate950,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 11.sp,
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if (rowProducts.size == 1) {
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
-                }
+        // 1. BOTÓN QUE ABRE LA PANTALLA DE CATÁLOGO CON BUSCADOR Y CUADRÍCULA
+        item {
+            Button(
+                onClick = { showProductPicker = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Slate900),
+                border = BorderStroke(1.dp, Amber500.copy(alpha = 0.6f)),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(Icons.Default.GridView, contentDescription = null, tint = Amber400)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = if (cartItems.isEmpty()) {
+                        "Seleccionar Productos (${products.size} disponibles)"
+                    } else {
+                        "Agregar / Cambiar Productos (${cartItems.sumOf { it.quantity }} en carrito)"
+                    },
+                    color = Amber400,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
 
@@ -595,6 +505,206 @@ fun VentasScreen(
                         maxLines = 1,
                         softWrap = false
                     )
+                }
+            }
+        }
+    }
+
+    // PANTALLA COMPLETA DE SELECCIÓN DE PRODUCTOS CON BUSCADOR Y CUADRÍCULA
+    if (showProductPicker) {
+        var searchQuery by remember { mutableStateOf("") }
+        val filteredProducts = remember(products, searchQuery) {
+            val q = searchQuery.trim().lowercase()
+            if (q.isEmpty()) products
+            else products.filter {
+                it.name.lowercase().contains(q) || (it.description?.lowercase()?.contains(q) == true)
+            }
+        }
+
+        Dialog(
+            onDismissRequest = { showProductPicker = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Scaffold(
+                topBar = {
+                    TopAppBar(
+                        title = { Text("Seleccionar Productos", color = Slate50, fontWeight = FontWeight.Bold) },
+                        navigationIcon = {
+                            IconButton(onClick = { showProductPicker = false }) {
+                                Icon(Icons.Default.ArrowBack, contentDescription = "Volver", tint = Slate50)
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = Slate900)
+                    )
+                },
+                bottomBar = {
+                    Surface(color = Slate900, shadowElevation = 8.dp) {
+                        Button(
+                            onClick = { showProductPicker = false },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp)
+                                .height(50.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Amber500),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(
+                                text = "Confirmar (${cartItems.sumOf { it.quantity }} prod. · ${formatPrice(totalSale)})",
+                                color = Slate950,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                },
+                containerColor = Slate950
+            ) { innerPad ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPad)
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text("Buscar producto...", color = Slate400) },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Amber500) },
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { searchQuery = "" }) {
+                                    Icon(Icons.Default.Close, contentDescription = "Limpiar", tint = Slate400)
+                                }
+                            }
+                        },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Slate50,
+                            unfocusedTextColor = Slate200,
+                            focusedBorderColor = Amber500,
+                            unfocusedBorderColor = Slate700
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    if (filteredProducts.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("No se encontraron productos.", color = Slate400)
+                        }
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(2),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            items(filteredProducts, key = { it.id }) { p ->
+                                val inCart = cartItems.find { it.product.id == p.id }
+                                val outOfStock = p.stockQuantity <= 0
+                                val fullImageUrl = p.imageUrl?.let { raw ->
+                                    if (raw.startsWith("http")) raw
+                                    else "${tenantUrl.trimEnd('/')}/${raw.trimStart('/')}"
+                                }
+
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable(enabled = !outOfStock) { toggleOrAddProduct(p) },
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = if (inCart != null) Amber500.copy(alpha = 0.14f) else Slate900
+                                    ),
+                                    border = if (inCart != null) BorderStroke(1.5.dp, Amber500) else BorderStroke(1.dp, Slate800),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Box(modifier = Modifier.fillMaxWidth()) {
+                                        Column(modifier = Modifier.padding(10.dp)) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(92.dp)
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(Slate950),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (fullImageUrl != null) {
+                                                    AsyncImage(
+                                                        model = fullImageUrl,
+                                                        contentDescription = p.name,
+                                                        contentScale = ContentScale.Crop,
+                                                        modifier = Modifier.fillMaxSize()
+                                                    )
+                                                } else {
+                                                    Icon(
+                                                        Icons.Default.Inventory2,
+                                                        contentDescription = null,
+                                                        tint = Slate400.copy(alpha = 0.5f),
+                                                        modifier = Modifier.size(32.dp)
+                                                    )
+                                                }
+                                            }
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            Text(
+                                                text = p.name,
+                                                color = if (inCart != null) Amber400 else Slate50,
+                                                fontWeight = FontWeight.Bold,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                                minLines = 2
+                                            )
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = formatPrice(p.salePrice),
+                                                    color = Amber400,
+                                                    fontWeight = FontWeight.Bold,
+                                                    style = MaterialTheme.typography.bodyMedium
+                                                )
+                                                Text(
+                                                    text = "Stk: ${p.stockQuantity}",
+                                                    color = if (p.stockQuantity > 0) Emerald500 else Rose500,
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                            }
+                                            if (redemptionEnabled && p.discountPrice != null) {
+                                                Text(
+                                                    text = "Canje: ${formatPrice(p.discountPrice)}",
+                                                    color = Cyan400,
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                        }
+
+                                        if (inCart != null) {
+                                            Surface(
+                                                color = Amber500,
+                                                shape = RoundedCornerShape(12.dp),
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .padding(6.dp)
+                                            ) {
+                                                Text(
+                                                    text = "x${inCart.quantity}",
+                                                    color = Slate950,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 11.sp,
+                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

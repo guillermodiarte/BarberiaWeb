@@ -22,6 +22,8 @@ export const SalesTab = ({ user }) => {
 
   // New Multi-Product Sale Modal
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isCatalogOpen, setIsCatalogOpen] = useState(false);
+  const [catalogSearch, setCatalogSearch] = useState('');
   const [cartItems, setCartItems] = useState([]); // [{ product, quantity, redeemPointsDiscount }]
   const [barberId, setBarberId] = useState('');
   const [collectedBy, setCollectedBy] = useState('barber');
@@ -401,59 +403,24 @@ export const SalesTab = ({ user }) => {
             </div>
           )}
 
-          {/* Cuadrícula visual de productos con imagen */}
-          <div>
-            <label className="block font-bold text-slate-300 mb-2">
-              Seleccionar Productos (toca para agregar al carrito):
-            </label>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-64 overflow-y-auto pr-1">
-              {products.map(p => {
-                const inCart = cartItems.find(i => i.product.id === p.id);
-                const outOfStock = p.stock_quantity <= 0;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    disabled={outOfStock}
-                    onClick={() => toggleOrAddProductToCart(p)}
-                    className={`relative text-left rounded-xl border p-2.5 transition-all flex flex-col justify-between ${
-                      inCart
-                        ? 'bg-amber-500/15 border-amber-500 shadow-md shadow-amber-500/10'
-                        : outOfStock
-                        ? 'bg-slate-950/40 border-slate-800/50 opacity-50 cursor-not-allowed'
-                        : 'bg-slate-950 border-slate-800 hover:border-slate-600'
-                    }`}
-                  >
-                    {inCart && (
-                      <span className="absolute -top-1.5 -right-1.5 bg-amber-500 text-slate-950 font-extrabold text-[10px] px-2 py-0.5 rounded-full shadow">
-                        x{inCart.quantity}
-                      </span>
-                    )}
-                    <div className="w-full h-20 rounded-lg bg-slate-900 border border-slate-800 overflow-hidden mb-2 flex items-center justify-center">
-                      {p.image_url ? (
-                        <img src={p.image_url} alt={p.name} className="w-full h-full object-cover" />
-                      ) : (
-                        <Package className="w-7 h-7 text-slate-600" />
-                      )}
-                    </div>
-                    <div>
-                      <p className="font-bold text-white text-[11px] leading-tight line-clamp-2">{p.name}</p>
-                      <div className="flex items-center justify-between mt-1.5">
-                        <span className="text-amber-400 font-extrabold text-xs">${p.sale_price.toLocaleString('es-AR')}</span>
-                        <span className={`text-[10px] ${p.stock_quantity > 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                          Stk: {p.stock_quantity}
-                        </span>
-                      </div>
-                      {isRedemptionEnabled && p.discount_price != null && (
-                        <span className="text-[10px] text-cyan-400 font-semibold block">
-                          Canje: ${p.discount_price.toLocaleString('es-AR')}
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
+          {/* Botón selector que abre la pantalla/modal de catálogo con buscador */}
+          <div className="flex items-center justify-between gap-3 p-3 bg-slate-950 border border-slate-800 rounded-xl">
+            <div>
+              <span className="font-bold text-white block">Productos a Vender</span>
+              <span className="text-[11px] text-slate-400">
+                {cartItems.length === 0
+                  ? `${products.length} productos disponibles en catálogo`
+                  : `${cartItems.reduce((a, b) => a + b.quantity, 0)} unidad(es) en ${cartItems.length} producto(s)`}
+              </span>
             </div>
+            <button
+              type="button"
+              onClick={() => { setCatalogSearch(''); setIsCatalogOpen(true); }}
+              className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold rounded-xl flex items-center space-x-1.5 transition-all active:scale-95 shrink-0"
+            >
+              <ShoppingBag className="w-3.5 h-3.5" />
+              <span>{cartItems.length === 0 ? 'Seleccionar Productos' : 'Agregar / Editar'}</span>
+            </button>
           </div>
 
           {/* Carrito seleccionado */}
@@ -663,6 +630,107 @@ export const SalesTab = ({ user }) => {
           </div>
         </form>
       </Modal>
+
+      {/* Modal Catálogo de Productos con Buscador */}
+      {isCatalogOpen && (
+        <Modal
+          isOpen={true}
+          onClose={() => setIsCatalogOpen(false)}
+          title="Catálogo de Productos"
+          maxWidth="max-w-3xl"
+        >
+          <div className="space-y-4 text-xs">
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+              <input
+                type="text"
+                autoFocus
+                placeholder="Buscar producto por nombre o descripción..."
+                value={catalogSearch}
+                onChange={(e) => setCatalogSearch(e.target.value)}
+                className="w-full bg-slate-950 border border-slate-700 rounded-xl pl-9 pr-8 py-2.5 text-white text-sm focus:outline-none focus:border-amber-500"
+              />
+              {catalogSearch && (
+                <button
+                  type="button"
+                  onClick={() => setCatalogSearch('')}
+                  className="absolute right-3 top-3 text-slate-400 hover:text-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 max-h-[55vh] overflow-y-auto pr-1">
+              {products
+                .filter(p =>
+                  !catalogSearch.trim() ||
+                  p.name.toLowerCase().includes(catalogSearch.toLowerCase()) ||
+                  (p.description && p.description.toLowerCase().includes(catalogSearch.toLowerCase()))
+                )
+                .map(p => {
+                  const inCart = cartItems.find(i => i.product.id === p.id);
+                  const outOfStock = p.stock_quantity <= 0;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      disabled={outOfStock}
+                      onClick={() => toggleOrAddProductToCart(p)}
+                      className={`relative text-left rounded-xl border p-2.5 transition-all flex flex-col justify-between ${
+                        inCart
+                          ? 'bg-amber-500/15 border-amber-500 shadow-md shadow-amber-500/10'
+                          : outOfStock
+                          ? 'bg-slate-950/40 border-slate-800/50 opacity-50 cursor-not-allowed'
+                          : 'bg-slate-950 border-slate-800 hover:border-slate-600'
+                      }`}
+                    >
+                      {inCart && (
+                        <span className="absolute -top-1.5 -right-1.5 bg-amber-500 text-slate-950 font-extrabold text-[10px] px-2 py-0.5 rounded-full shadow">
+                          x{inCart.quantity}
+                        </span>
+                      )}
+                      <div className="w-full h-24 rounded-lg bg-slate-900 border border-slate-800 overflow-hidden mb-2 flex items-center justify-center">
+                        {p.image_url ? (
+                          <img src={p.image_url} alt={p.name} className="w-full h-full object-cover" />
+                        ) : (
+                          <Package className="w-8 h-8 text-slate-600" />
+                        )}
+                      </div>
+                      <div>
+                        <p className="font-bold text-white text-[11px] leading-tight line-clamp-2">{p.name}</p>
+                        <div className="flex items-center justify-between mt-1.5">
+                          <span className="text-amber-400 font-extrabold text-xs">${p.sale_price.toLocaleString('es-AR')}</span>
+                          <span className={`text-[10px] ${p.stock_quantity > 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                            Stk: {p.stock_quantity}
+                          </span>
+                        </div>
+                        {isRedemptionEnabled && p.discount_price != null && (
+                          <span className="text-[10px] text-cyan-400 font-semibold block">
+                            Canje: ${p.discount_price.toLocaleString('es-AR')}
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+            </div>
+
+            <div className="flex items-center justify-between pt-2 border-t border-slate-800">
+              <span className="text-slate-300 font-semibold">
+                {cartItems.length} producto(s) · Total: <strong className="text-amber-400">${totalAmount.toLocaleString('es-AR')} ARS</strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsCatalogOpen(false)}
+                className="px-5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold rounded-xl"
+              >
+                Confirmar Selección
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       {/* Modal: Venta Exitosa + Factura PDF Única y WhatsApp */}
       {createdBatchSales && createdBatchSales.length > 0 && (
