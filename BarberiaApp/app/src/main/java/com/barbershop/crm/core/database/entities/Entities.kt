@@ -69,6 +69,7 @@ data class ProductEntity(
     val description: String?,
     val category: String,
     val salePrice: Double,
+    val discountPrice: Double? = null,
     val costPrice: Double,
     val stockQuantity: Int,
     val minStockAlert: Int,

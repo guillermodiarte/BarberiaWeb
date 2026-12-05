@@ -84,8 +84,12 @@ fun AppNavHost(
                 Screen.Caja.route,
                 Screen.Estadisticas.route -> repository.refreshRecords()
                 Screen.Servicios.route -> repository.refreshServices()
-                Screen.Inventario.route,
-                Screen.Ventas.route -> repository.refreshProducts()
+                Screen.Inventario.route -> repository.refreshProducts()
+                Screen.Ventas.route -> {
+                    repository.refreshSettings()
+                    repository.refreshProducts()
+                    repository.refreshCustomers()
+                }
                 Screen.Clientes.route -> repository.refreshCustomers()
                 Screen.Gastos.route -> if (isAdmin) repository.refreshExpenses()
                 Screen.Reservas.route -> {

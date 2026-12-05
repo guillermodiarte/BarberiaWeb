@@ -76,6 +76,7 @@ class Product(Base):
     category = Column(String(50), default="resale", nullable=False)  # "resale" | "internal_supply"
     cost_price = Column(Float, default=0.0, nullable=False)  # ARS
     sale_price = Column(Float, default=0.0, nullable=False)  # ARS (applicable for resale)
+    discount_price = Column(Float, nullable=True)  # ARS (price when redeeming loyalty points)
     stock_quantity = Column(Integer, default=0, nullable=False)
     min_stock_alert = Column(Integer, default=5, nullable=False)
     unit = Column(String(50), default="unidades", nullable=False)  # "unidades", "ml", "packs"
@@ -109,6 +110,8 @@ class ServiceRecord(Base):
     shop_earnings = Column(Float, default=0.0, nullable=False)  # ARS
 
     loyalty_points_awarded = Column(Integer, default=0, nullable=False)
+    used_points_discount = Column(Boolean, default=False, nullable=False)
+    points_redeemed = Column(Integer, default=0, nullable=False)
     notes = Column(Text, nullable=True)
     receipt_url = Column(String(500), nullable=True)
     
@@ -144,6 +147,8 @@ class ProductSale(Base):
     shop_earnings = Column(Float, default=0.0, nullable=False)  # ARS
 
     loyalty_points_awarded = Column(Integer, default=0, nullable=False)
+    used_points_discount = Column(Boolean, default=False, nullable=False)
+    points_redeemed = Column(Integer, default=0, nullable=False)
     notes = Column(Text, nullable=True)
 
     is_settled = Column(Boolean, default=False, nullable=False)

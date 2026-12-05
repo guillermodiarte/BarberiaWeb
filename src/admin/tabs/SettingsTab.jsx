@@ -1801,6 +1801,116 @@ export const SettingsTab = () => {
             </div>
           </div>
 
+          {/* NUEVAS TARJETAS: Canje de puntos en productos + Comisión por ventas */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4">
+            {/* Canje de Puntos en Productos */}
+            <div className="p-5 bg-slate-950/90 border border-slate-800 rounded-2xl flex flex-col justify-between space-y-4">
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-cyan-400">
+                    Canje de Puntos en Productos
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleUpdate(
+                        'product_points_redemption_enabled',
+                        settings.product_points_redemption_enabled === 'true' ? 'false' : 'true'
+                      )
+                    }
+                    disabled={savingKey === 'product_points_redemption_enabled'}
+                    className={`px-3 py-1 rounded-full text-[11px] font-extrabold transition-all ${
+                      settings.product_points_redemption_enabled === 'true'
+                        ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
+                        : 'bg-slate-800 text-slate-400 border border-slate-700'
+                    }`}
+                  >
+                    {settings.product_points_redemption_enabled === 'true' ? '✓ Activado' : 'Desactivado'}
+                  </button>
+                </div>
+                <h4 className="text-sm font-bold text-white mb-1">
+                  Descuento por puntos al comprar productos
+                </h4>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Si está activado, al cargar productos podrás definir un segundo precio con descuento para clientes que canjeen sus puntos.
+                </p>
+              </div>
+
+              <div className="pt-3 border-t border-slate-800/60 flex items-center justify-between gap-3">
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="number"
+                    min="5"
+                    step="5"
+                    value={settings.points_for_product_discount || '50'}
+                    onChange={(e) => setSettings({ ...settings, points_for_product_discount: e.target.value })}
+                    className="w-24 bg-slate-900 border border-cyan-500/40 rounded-xl p-2.5 text-center text-cyan-400 font-mono font-bold text-sm focus:outline-none focus:border-cyan-500"
+                  />
+                  <span className="text-xs text-cyan-300 font-semibold">pts para descuento</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleUpdate('points_for_product_discount', settings.points_for_product_discount || '50')}
+                  disabled={savingKey === 'points_for_product_discount'}
+                  className="px-4 py-2 bg-cyan-500 hover:bg-cyan-600 text-slate-950 text-xs font-extrabold rounded-xl transition-all shadow-md active:scale-95 flex items-center space-x-1"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{savingKey === 'points_for_product_discount' ? 'Guardando...' : 'Guardar'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Comisión al Barbero por Venta de Productos */}
+            <div className="p-5 bg-slate-950/90 border border-slate-800 rounded-2xl flex flex-col justify-between space-y-4">
+              <div>
+                <div className="flex items-center space-x-1.5 text-emerald-400 mb-1">
+                  <Coins className="w-4 h-4" />
+                  <span className="text-xs font-bold uppercase tracking-wider">
+                    Comisión por Venta de Productos
+                  </span>
+                </div>
+                <h4 className="text-sm font-bold text-white mb-1">
+                  Comisión del barbero vendedor
+                </h4>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Configura si el barbero gana un porcentaje sobre la venta o un monto fijo en ARS por cada venta realizada.
+                </p>
+              </div>
+
+              <div className="pt-3 border-t border-slate-800/60 space-y-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={settings.product_commission_type || 'percentage'}
+                    onChange={(e) => setSettings({ ...settings, product_commission_type: e.target.value })}
+                    className="bg-slate-900 border border-slate-700 rounded-xl p-2 text-white text-xs font-semibold"
+                  >
+                    <option value="percentage">Porcentaje (%)</option>
+                    <option value="fixed">Monto Fijo ($ ARS)</option>
+                  </select>
+                  <input
+                    type="number"
+                    min="0"
+                    value={settings.product_commission_value || '10'}
+                    onChange={(e) => setSettings({ ...settings, product_commission_value: e.target.value })}
+                    className="bg-slate-900 border border-emerald-500/40 rounded-xl p-2 text-center text-emerald-400 font-mono font-bold text-sm"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await handleUpdate('product_commission_type', settings.product_commission_type || 'percentage');
+                    await handleUpdate('product_commission_value', settings.product_commission_value || '10');
+                  }}
+                  disabled={savingKey === 'product_commission_value' || savingKey === 'product_commission_type'}
+                  className="w-full py-2 bg-emerald-500 hover:bg-emerald-600 text-slate-950 text-xs font-extrabold rounded-xl transition-all flex items-center justify-center space-x-1"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>Guardar Comisión de Ventas</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
           {/* SECCIÓN: Premios y Canjes Disponibles en el Salón */}
           <div className="pt-6 border-t border-slate-800 space-y-4">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">

@@ -124,6 +124,7 @@ class ProductBase(BaseModel):
     category: str = "resale"  # "resale" | "internal_supply"
     cost_price: float = 0.0
     sale_price: float = 0.0
+    discount_price: Optional[float] = None
     stock_quantity: int = 0
     min_stock_alert: int = 5
     unit: str = "unidades"
@@ -138,6 +139,7 @@ class ProductUpdate(BaseModel):
     category: Optional[str] = None
     cost_price: Optional[float] = None
     sale_price: Optional[float] = None
+    discount_price: Optional[float] = None
     stock_quantity: Optional[int] = None
     min_stock_alert: Optional[int] = None
     unit: Optional[str] = None
@@ -220,10 +222,12 @@ class ProductSaleCreate(BaseModel):
     product_id: int
     barber_id: Optional[int] = None
     customer_id: Optional[int] = None
+    customer_name: Optional[str] = None
     customer_phone: Optional[str] = None
     quantity: int = 1
     collected_by: str  # "barber" | "admin"
     payment_method: str  # "cash" | "transfer_shop" | "transfer_barber"
+    redeem_points_discount: Optional[bool] = False
     notes: Optional[str] = None
 
 class ProductSaleOut(BaseModel):
@@ -240,6 +244,8 @@ class ProductSaleOut(BaseModel):
     barber_commission_amount: float
     shop_earnings: float
     loyalty_points_awarded: int
+    used_points_discount: bool = False
+    points_redeemed: int = 0
     notes: Optional[str] = None
     is_settled: bool
     created_at: datetime
@@ -247,6 +253,7 @@ class ProductSaleOut(BaseModel):
     product_name: Optional[str] = None
     barber_name: Optional[str] = None
     customer_name: Optional[str] = None
+    customer_phone: Optional[str] = None
 
     class Config:
         from_attributes = True

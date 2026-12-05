@@ -140,6 +140,22 @@ export const api = {
   },
   createProductSale: (data) => apiRequest('/product-sales', { method: 'POST', body: JSON.stringify(data) }),
   deleteProductSale: (id) => apiRequest(`/product-sales/${id}`, { method: 'DELETE' }),
+  downloadSaleInvoicePdf: async (id) => {
+    const token = localStorage.getItem('barber_token');
+    const resp = await fetch(`/api/product-sales/${id}/invoice.pdf`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {}
+    });
+    if (!resp.ok) throw new Error('No se pudo generar la factura PDF');
+    const blob = await resp.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `factura_venta_${id}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+  },
 
   // Expenses
   getExpenses: (params = {}) => {

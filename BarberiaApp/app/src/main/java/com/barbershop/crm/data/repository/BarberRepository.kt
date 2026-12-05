@@ -110,6 +110,7 @@ class BarberRepository(private val context: Context) {
                         description = it.description,
                         category = it.category,
                         salePrice = it.salePrice,
+                        discountPrice = it.discountPrice,
                         costPrice = it.costPrice,
                         stockQuantity = it.stockQuantity,
                         minStockAlert = it.minStockAlert,
@@ -138,6 +139,12 @@ class BarberRepository(private val context: Context) {
                 if (!salonName.isNullOrBlank()) {
                     sessionManager.setSalonName(salonName)
                 }
+                val loyaltyMaster = settings["loyalty_program_enabled"] != "false"
+                val prodRedeem = loyaltyMaster && settings["product_points_redemption_enabled"] == "true"
+                val prodPointsCost = settings["points_for_product_discount"]?.toIntOrNull() ?: 50
+                val prodCommType = settings["product_commission_type"] ?: "percentage"
+                val prodCommVal = settings["product_commission_value"]?.toDoubleOrNull() ?: 10.0
+                sessionManager.setProductSalesConfig(prodRedeem, prodPointsCost, prodCommType, prodCommVal)
                 if (!isBookingEnabled) {
                     db.bookingDao().clearAll()
                 }
@@ -428,16 +435,37 @@ class BarberRepository(private val context: Context) {
     }
 
     // Ventas de Productos
-    suspend fun sellProduct(productId: Int, barberId: Int?, customerId: Int?, quantity: Int, collectedBy: String, paymentMethod: String): Result<Unit> {
+    suspend fun sellProduct(
+        productId: Int,
+        barberId: Int?,
+        customerId: Int?,
+        customerName: String? = null,
+        customerPhone: String? = null,
+        quantity: Int,
+        collectedBy: String,
+        paymentMethod: String,
+        redeemPointsDiscount: Boolean = false
+    ): Result<ProductSaleDto> {
         return try {
             val resp = networkClient.getApiService().createProductSale(
-                ProductSaleCreateDto(productId, barberId, customerId, quantity, collectedBy, paymentMethod)
+                ProductSaleCreateDto(
+                    productId = productId,
+                    barberId = barberId,
+                    customerId = customerId,
+                    customerName = customerName,
+                    customerPhone = customerPhone,
+                    quantity = quantity,
+                    collectedBy = collectedBy,
+                    paymentMethod = paymentMethod,
+                    redeemPointsDiscount = redeemPointsDiscount
+                )
             )
-            if (resp.isSuccessful) {
+            if (resp.isSuccessful && resp.body() != null) {
                 refreshProducts()
-                Result.success(Unit)
+                refreshCustomers()
+                Result.success(resp.body()!!)
             } else {
-                Result.failure(Exception("Error al registrar venta"))
+                Result.failure(Exception("Error al registrar venta (${resp.code()})"))
             }
         } catch (e: Exception) {
             Result.failure(e)

@@ -121,6 +121,7 @@ data class ProductDto(
     val description: String?,
     val category: String,
     @SerializedName("sale_price") val salePrice: Double,
+    @SerializedName("discount_price") val discountPrice: Double? = null,
     @SerializedName("cost_price") val costPrice: Double,
     @SerializedName("stock_quantity") val stockQuantity: Int,
     @SerializedName("min_stock_alert") val minStockAlert: Int,
@@ -132,6 +133,7 @@ data class ProductCreateDto(
     val description: String? = null,
     val category: String = "resale",
     @SerializedName("sale_price") val salePrice: Double,
+    @SerializedName("discount_price") val discountPrice: Double? = null,
     @SerializedName("cost_price") val costPrice: Double = 0.0,
     @SerializedName("stock_quantity") val stockQuantity: Int,
     @SerializedName("min_stock_alert") val minStockAlert: Int = 5
@@ -140,21 +142,32 @@ data class ProductCreateDto(
 data class ProductSaleCreateDto(
     @SerializedName("product_id") val productId: Int,
     @SerializedName("barber_id") val barberId: Int?,
-    @SerializedName("customer_id") val customerId: Int?,
+    @SerializedName("customer_id") val customerId: Int? = null,
+    @SerializedName("customer_name") val customerName: String? = null,
+    @SerializedName("customer_phone") val customerPhone: String? = null,
     val quantity: Int,
     @SerializedName("collected_by") val collectedBy: String,
-    @SerializedName("payment_method") val paymentMethod: String
+    @SerializedName("payment_method") val paymentMethod: String,
+    @SerializedName("redeem_points_discount") val redeemPointsDiscount: Boolean = false,
+    val notes: String? = null
 )
 
 data class ProductSaleDto(
     val id: Int,
     @SerializedName("product_name") val productName: String?,
     @SerializedName("barber_name") val barberName: String?,
+    @SerializedName("customer_name") val customerName: String? = null,
+    @SerializedName("customer_phone") val customerPhone: String? = null,
     val quantity: Int,
     @SerializedName("unit_price") val unitPrice: Double,
     @SerializedName("total_amount") val totalAmount: Double,
     @SerializedName("collected_by") val collectedBy: String,
     @SerializedName("payment_method") val paymentMethod: String,
+    @SerializedName("barber_commission_amount") val barberCommissionAmount: Double = 0.0,
+    @SerializedName("shop_earnings") val shopEarnings: Double = 0.0,
+    @SerializedName("loyalty_points_awarded") val loyaltyPointsAwarded: Int = 0,
+    @SerializedName("used_points_discount") val usedPointsDiscount: Boolean = false,
+    @SerializedName("points_redeemed") val pointsRedeemed: Int = 0,
     @SerializedName("created_at") val createdAt: String
 )
 

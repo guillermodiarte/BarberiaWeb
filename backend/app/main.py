@@ -23,13 +23,29 @@ Base.metadata.create_all(bind=engine)
 # Auto-migrate new columns safely if DB already exists
 try:
     inspector = sa_inspect(engine)
-    cols = [c["name"] for c in inspector.get_columns("service_records")]
-    if "receipt_url" not in cols:
+    sr_cols = [c["name"] for c in inspector.get_columns("service_records")]
+    if "receipt_url" not in sr_cols:
         with engine.connect() as conn:
             conn.execute(text("ALTER TABLE service_records ADD COLUMN receipt_url VARCHAR(500)"))
             conn.commit()
+    prod_cols = [c["name"] for c in inspector.get_columns("products")]
+    if "discount_price" not in prod_cols:
+        with engine.connect() as conn:
+            conn.execute(text("ALTER TABLE products ADD COLUMN discount_price FLOAT"))
+            conn.commit()
+    ps_cols = [c["name"] for c in inspector.get_columns("product_sales")]
+    with engine.connect() as conn:
+        changed = False
+        if "used_points_discount" not in ps_cols:
+            conn.execute(text("ALTER TABLE product_sales ADD COLUMN used_points_discount BOOLEAN NOT NULL DEFAULT 0"))
+            changed = True
+        if "points_redeemed" not in ps_cols:
+            conn.execute(text("ALTER TABLE product_sales ADD COLUMN points_redeemed INTEGER NOT NULL DEFAULT 0"))
+            changed = True
+        if changed:
+            conn.commit()
 except Exception as e:
-    print(f"[DB Migration Warning] receipt_url: {e}")
+    print(f"[DB Migration Warning]: {e}")
 
 # Ensure default initial settings
 with SessionLocal() as db:

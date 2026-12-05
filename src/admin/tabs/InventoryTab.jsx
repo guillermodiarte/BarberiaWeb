@@ -17,6 +17,8 @@ export const InventoryTab = ({ user }) => {
   const [category, setCategory] = useState('resale');
   const [costPrice, setCostPrice] = useState('');
   const [salePrice, setSalePrice] = useState('');
+  const [discountPrice, setDiscountPrice] = useState('');
+  const [isProductRedemptionEnabled, setIsProductRedemptionEnabled] = useState(false);
   const [stockQuantity, setStockQuantity] = useState(10);
   const [minStockAlert, setMinStockAlert] = useState(5);
   const [unit, setUnit] = useState('unidades');
@@ -41,8 +43,12 @@ export const InventoryTab = ({ user }) => {
       const params = {};
       if (categoryFilter) params.category = categoryFilter;
       if (lowStockOnly) params.low_stock_only = true;
-      const data = await api.getInventory(params);
+      const [data, pubSettings] = await Promise.all([
+        api.getInventory(params),
+        api.getPublicSettings().catch(() => ({}))
+      ]);
       setItems(data);
+      setIsProductRedemptionEnabled(pubSettings?.product_points_redemption_enabled === 'true');
     } catch (err) {
       console.error('Error cargando inventario:', err);
     } finally {
@@ -61,6 +67,7 @@ export const InventoryTab = ({ user }) => {
     setCategory('resale');
     setCostPrice('');
     setSalePrice('');
+    setDiscountPrice('');
     setStockQuantity(10);
     setMinStockAlert(5);
     setUnit('unidades');
@@ -76,6 +83,7 @@ export const InventoryTab = ({ user }) => {
     setCategory(it.category);
     setCostPrice(String(it.cost_price));
     setSalePrice(String(it.sale_price));
+    setDiscountPrice(it.discount_price != null ? String(it.discount_price) : '');
     setStockQuantity(it.stock_quantity);
     setMinStockAlert(it.min_stock_alert);
     setUnit(it.unit || 'unidades');
@@ -100,6 +108,10 @@ export const InventoryTab = ({ user }) => {
         category,
         cost_price: parseFloat(costPrice) || 0,
         sale_price: category === 'resale' ? (parseFloat(salePrice) || 0) : 0,
+        discount_price:
+          category === 'resale' && isProductRedemptionEnabled && discountPrice !== ''
+            ? parseFloat(discountPrice)
+            : null,
         stock_quantity: parseInt(stockQuantity) || 0,
         min_stock_alert: parseInt(minStockAlert) || 5,
         unit,
@@ -454,6 +466,24 @@ export const InventoryTab = ({ user }) => {
               </div>
             )}
           </div>
+
+          {category === 'resale' && isProductRedemptionEnabled && (
+            <div>
+              <label className="block font-bold text-cyan-400 mb-1">
+                Precio con Descuento por Canje de Puntos (ARS)
+              </label>
+              <input
+                type="number"
+                placeholder="Ej. 7500 (opcional)"
+                value={discountPrice}
+                onChange={(e) => setDiscountPrice(e.target.value)}
+                className="w-full bg-slate-950 border border-cyan-500/40 rounded-xl p-3 text-cyan-300 font-bold"
+              />
+              <p className="text-[10px] text-slate-400 mt-1">
+                Visible porque el canje de puntos en productos está activado en Configuración.
+              </p>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <div>

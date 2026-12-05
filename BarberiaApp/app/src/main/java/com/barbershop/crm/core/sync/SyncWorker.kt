@@ -162,6 +162,7 @@ class SyncWorker(
                         description = it.description,
                         category = it.category,
                         salePrice = it.salePrice,
+                        discountPrice = it.discountPrice,
                         costPrice = it.costPrice,
                         stockQuantity = it.stockQuantity,
                         minStockAlert = it.minStockAlert,

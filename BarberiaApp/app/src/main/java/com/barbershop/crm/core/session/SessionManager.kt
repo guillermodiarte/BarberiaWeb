@@ -42,6 +42,10 @@ class SessionManager(private val context: Context) {
         private val KEY_DASHBOARD_PERIOD = stringPreferencesKey("dashboard_period")
         private val KEY_PAYMENT_SCHEME = stringPreferencesKey("payment_scheme")
         private val KEY_COMMISSION_PERCENTAGE = doublePreferencesKey("commission_percentage")
+        private val KEY_PROD_POINTS_ENABLED = booleanPreferencesKey("product_points_redemption_enabled")
+        private val KEY_PROD_POINTS_COST = intPreferencesKey("points_for_product_discount")
+        private val KEY_PROD_COMM_TYPE = stringPreferencesKey("product_commission_type")
+        private val KEY_PROD_COMM_VALUE = doublePreferencesKey("product_commission_value")
     }
 
     private val gson = Gson()
@@ -57,6 +61,10 @@ class SessionManager(private val context: Context) {
     val dashboardPeriodFlow: Flow<String> = context.dataStore.data.map { it[KEY_DASHBOARD_PERIOD] ?: "DAY" }
     val paymentSchemeFlow: Flow<String> = context.dataStore.data.map { it[KEY_PAYMENT_SCHEME] ?: "commission" }
     val commissionPercentageFlow: Flow<Double> = context.dataStore.data.map { it[KEY_COMMISSION_PERCENTAGE] ?: 50.0 }
+    val productPointsEnabledFlow: Flow<Boolean> = context.dataStore.data.map { it[KEY_PROD_POINTS_ENABLED] ?: false }
+    val pointsForProductDiscountFlow: Flow<Int> = context.dataStore.data.map { it[KEY_PROD_POINTS_COST] ?: 50 }
+    val productCommissionTypeFlow: Flow<String> = context.dataStore.data.map { it[KEY_PROD_COMM_TYPE] ?: "percentage" }
+    val productCommissionValueFlow: Flow<Double> = context.dataStore.data.map { it[KEY_PROD_COMM_VALUE] ?: 10.0 }
 
     val accountsFlow: Flow<List<SalonAccount>> = context.dataStore.data.map { prefs ->
         val json = prefs[KEY_ACCOUNTS_JSON]
@@ -144,6 +152,20 @@ class SessionManager(private val context: Context) {
         context.dataStore.edit { prefs ->
             if (!paymentScheme.isNullOrBlank()) prefs[KEY_PAYMENT_SCHEME] = paymentScheme
             if (commissionPercentage != null) prefs[KEY_COMMISSION_PERCENTAGE] = commissionPercentage
+        }
+    }
+
+    suspend fun setProductSalesConfig(
+        redemptionEnabled: Boolean,
+        pointsRequired: Int,
+        commissionType: String,
+        commissionValue: Double
+    ) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_PROD_POINTS_ENABLED] = redemptionEnabled
+            prefs[KEY_PROD_POINTS_COST] = pointsRequired
+            prefs[KEY_PROD_COMM_TYPE] = commissionType
+            prefs[KEY_PROD_COMM_VALUE] = commissionValue
         }
     }
 

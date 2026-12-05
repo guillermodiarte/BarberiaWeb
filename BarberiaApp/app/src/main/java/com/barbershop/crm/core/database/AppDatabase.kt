@@ -17,7 +17,7 @@ import com.barbershop.crm.core.database.entities.*
         ExpenseEntity::class,
         BookingEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
