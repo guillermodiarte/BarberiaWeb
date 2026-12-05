@@ -246,10 +246,21 @@ class BarberRepository(private val context: Context) {
         }
     }
 
+    suspend fun refreshMe() {
+        try {
+            val resp = networkClient.getApiService().getMe()
+            if (resp.isSuccessful && resp.body() != null) {
+                val u = resp.body()!!
+                sessionManager.setCommissionInfo(u.paymentScheme, u.commissionPercentage)
+            }
+        } catch (_: Exception) { }
+    }
+
     suspend fun refreshAll(): Result<Unit> {
         val role = sessionManager.getRole()
         val isAdmin = role == "admin" || role == "superadmin"
 
+        refreshMe()
         refreshSettings()
         refreshServices()
         refreshCustomers()
@@ -286,7 +297,9 @@ class BarberRepository(private val context: Context) {
                     userId = user.id,
                     fullName = user.fullName,
                     email = user.email,
-                    role = user.role
+                    role = user.role,
+                    paymentScheme = user.paymentScheme,
+                    commissionPercentage = user.commissionPercentage
                 )
 
                 // Carga inicial inmediata de datos
@@ -315,6 +328,16 @@ class BarberRepository(private val context: Context) {
         localReceiptPath: String? = null
     ): Long {
         val nowFormatted = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
+        val role = sessionManager.getRole()
+        val scheme = sessionManager.getPaymentScheme()
+        val rate = sessionManager.getCommissionPercentage()
+        val isAdminUser = role == "admin" || role == "superadmin"
+        val barberEarnings = when {
+            isAdminUser -> 0.0
+            scheme == "commission" -> service.price * (rate / 100.0)
+            else -> service.price
+        }
+        val shopEarnings = service.price - barberEarnings
 
         val record = ServiceRecordEntity(
             serviceId = service.id,
@@ -330,6 +353,8 @@ class BarberRepository(private val context: Context) {
             notes = notes,
             localReceiptPath = localReceiptPath,
             createdAt = nowFormatted,
+            barberEarnings = barberEarnings,
+            shopEarnings = shopEarnings,
             syncStatus = SyncStatus.PENDING_CREATION
         )
 

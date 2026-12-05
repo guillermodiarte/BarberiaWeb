@@ -44,9 +44,10 @@ fun DashboardScreen(
     val fullName by sessionManager.fullNameFlow.collectAsState(initial = "")
     val role by sessionManager.roleFlow.collectAsState(initial = "barber")
     val selectedPeriod by sessionManager.dashboardPeriodFlow.collectAsState(initial = "DAY")
+    val paymentScheme by sessionManager.paymentSchemeFlow.collectAsState(initial = "commission")
+    val commissionPct by sessionManager.commissionPercentageFlow.collectAsState(initial = 50.0)
 
     val records by repository.getLocalRecords().collectAsState(initial = emptyList())
-    val activeShiftRecords by repository.getActiveShiftRecords().collectAsState(initial = emptyList())
     val pendingCount = records.count { it.syncStatus.name.startsWith("PENDING") }
 
     val today = remember { LocalDate.now() }
@@ -78,11 +79,19 @@ fun DashboardScreen(
         else -> "Hoy"
     }
 
+    val isAdminUser = role == "admin" || role == "superadmin"
     val periodRevenue = filteredRecords.sumOf { it.price }
-    val periodCommission = filteredRecords.sumOf { it.barberEarnings }
+    val periodCommission = filteredRecords.sumOf { rec ->
+        if (rec.barberEarnings > 0.0 || rec.shopEarnings > 0.0 || isAdminUser) {
+            rec.barberEarnings
+        } else if (paymentScheme == "commission") {
+            rec.price * (commissionPct / 100.0)
+        } else {
+            rec.price
+        }
+    }
     val periodCash = filteredRecords.filter { it.paymentMethod == "cash" }.sumOf { it.price }
     val periodTransfer = filteredRecords.filter { it.paymentMethod != "cash" }.sumOf { it.price }
-    val activeShiftTotal = activeShiftRecords.sumOf { it.price }
 
     LazyColumn(
         modifier = Modifier
@@ -199,7 +208,7 @@ fun DashboardScreen(
             }
         }
 
-        // 3. Tarjetas Métricas 2x2
+        // 3. Tarjetas Métricas: Cortes + Recaudación + Tarjeta destacada de Comisión
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
@@ -223,28 +232,52 @@ fun DashboardScreen(
                         modifier = Modifier.weight(1f)
                     )
                 }
-                Row(
+
+                // Tarjeta de Comisión (lo que le corresponde al barbero según el % configurado)
+                Card(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    colors = CardDefaults.cardColors(containerColor = Slate900),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, Cyan400.copy(alpha = 0.25f))
                 ) {
-                    MetricCard(
-                        title = "Comisión ($periodLabel)",
-                        value = formatPrice(periodCommission),
-                        subtitle = "tu ganancia neta",
-                        icon = Icons.Default.TrendingUp,
-                        color = Cyan400,
-                        modifier = Modifier.weight(1f)
-                    )
-                    MetricCard(
-                        title = "Turno Activo",
-                        value = formatPrice(activeShiftTotal),
-                        subtitle = "${activeShiftRecords.size} sin liquidar",
-                        icon = Icons.Default.Schedule,
-                        color = Amber400,
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .clickable { onNavigateToCortes() }
-                    )
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.TrendingUp, contentDescription = null, tint = Cyan400, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Comisión ($periodLabel)",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Slate200
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = when {
+                                    isAdminUser -> "Cuenta Administrador (100% salón)"
+                                    paymentScheme == "commission" -> "Tu ganancia neta (${commissionPct.toInt()}% configurado)"
+                                    else -> "Esquema alquiler fijo (100% barbero)"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Slate400
+                            )
+                        }
+                        Text(
+                            text = formatPrice(periodCommission),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = Cyan400,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
             }
         }

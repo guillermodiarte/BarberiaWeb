@@ -47,6 +47,7 @@ class SyncWorker(
                 db.serviceRecordDao().purgePendingRecords()
                 return Result.failure()
             }
+            sessionManager.setCommissionInfo(user?.paymentScheme, user?.commissionPercentage)
 
             // 2. SUBIR CORTES PENDIENTES
             val pendingRecords = db.serviceRecordDao().getPendingCreationRecords()
@@ -81,6 +82,8 @@ class SyncWorker(
                         remoteId = remote.id,
                         receiptUrl = remote.receiptUrl ?: uploadedReceiptUrl,
                         localReceiptPath = null,
+                        barberEarnings = remote.barberEarnings,
+                        shopEarnings = remote.shopEarnings,
                         syncStatus = SyncStatus.SYNCED
                     )
                     db.serviceRecordDao().updateRecord(updated)

@@ -40,6 +40,8 @@ class SessionManager(private val context: Context) {
         private val KEY_ACCOUNTS_JSON = stringPreferencesKey("saved_accounts_json")
         private val KEY_BOOKING_ENABLED = booleanPreferencesKey("online_booking_enabled")
         private val KEY_DASHBOARD_PERIOD = stringPreferencesKey("dashboard_period")
+        private val KEY_PAYMENT_SCHEME = stringPreferencesKey("payment_scheme")
+        private val KEY_COMMISSION_PERCENTAGE = doublePreferencesKey("commission_percentage")
     }
 
     private val gson = Gson()
@@ -53,6 +55,8 @@ class SessionManager(private val context: Context) {
     val isSuspendedFlow: Flow<Boolean> = context.dataStore.data.map { it[KEY_IS_SUSPENDED] ?: false }
     val isBookingEnabledFlow: Flow<Boolean> = context.dataStore.data.map { it[KEY_BOOKING_ENABLED] ?: true }
     val dashboardPeriodFlow: Flow<String> = context.dataStore.data.map { it[KEY_DASHBOARD_PERIOD] ?: "DAY" }
+    val paymentSchemeFlow: Flow<String> = context.dataStore.data.map { it[KEY_PAYMENT_SCHEME] ?: "commission" }
+    val commissionPercentageFlow: Flow<Double> = context.dataStore.data.map { it[KEY_COMMISSION_PERCENTAGE] ?: 50.0 }
 
     val accountsFlow: Flow<List<SalonAccount>> = context.dataStore.data.map { prefs ->
         val json = prefs[KEY_ACCOUNTS_JSON]
@@ -74,7 +78,9 @@ class SessionManager(private val context: Context) {
         fullName: String,
         email: String,
         role: String,
-        salonName: String? = null
+        salonName: String? = null,
+        paymentScheme: String? = null,
+        commissionPercentage: Double? = null
     ) {
         val currentUrl = getTenantUrl()
         val resolvedName = salonName?.ifBlank { null } ?: getSalonName()
@@ -87,6 +93,8 @@ class SessionManager(private val context: Context) {
             prefs[KEY_ROLE] = role
             prefs[KEY_SALON_NAME] = resolvedName
             prefs[KEY_IS_SUSPENDED] = false
+            if (!paymentScheme.isNullOrBlank()) prefs[KEY_PAYMENT_SCHEME] = paymentScheme
+            if (commissionPercentage != null) prefs[KEY_COMMISSION_PERCENTAGE] = commissionPercentage
 
             // Actualizar o agregar en la lista de cuentas guardadas
             val existingJson = prefs[KEY_ACCOUNTS_JSON]
@@ -130,6 +138,21 @@ class SessionManager(private val context: Context) {
         context.dataStore.edit { prefs ->
             prefs[KEY_DASHBOARD_PERIOD] = period
         }
+    }
+
+    suspend fun setCommissionInfo(paymentScheme: String?, commissionPercentage: Double?) {
+        context.dataStore.edit { prefs ->
+            if (!paymentScheme.isNullOrBlank()) prefs[KEY_PAYMENT_SCHEME] = paymentScheme
+            if (commissionPercentage != null) prefs[KEY_COMMISSION_PERCENTAGE] = commissionPercentage
+        }
+    }
+
+    suspend fun getPaymentScheme(): String {
+        return context.dataStore.data.first()[KEY_PAYMENT_SCHEME] ?: "commission"
+    }
+
+    suspend fun getCommissionPercentage(): Double {
+        return context.dataStore.data.first()[KEY_COMMISSION_PERCENTAGE] ?: 50.0
     }
 
     suspend fun isBookingEnabled(): Boolean {
