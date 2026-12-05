@@ -484,7 +484,7 @@ fun AppNavHost(
                 }
 
                 composable(Screen.Caja.route) {
-                    CajaScreen(repository = repository)
+                    CajaScreen(repository = repository, sessionManager = sessionManager)
                 }
 
                 composable(Screen.Servicios.route) {
