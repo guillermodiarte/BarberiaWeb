@@ -109,17 +109,21 @@
         <div class="header">
             <span class="badge">POLÍTICA DE PRIVACIDAD OFICIAL</span>
             <h1>BarberShop CRM</h1>
-            <p class="date">Última actualización: 23 de Noviembre de 2026</p>
+            <p class="date">Última actualización: 5 de Diciembre de 2026</p>
         </div>
 
         <p>Esta Política de Privacidad describe cómo la aplicación móvil <strong>BarberShop CRM</strong> recopila, utiliza, almacena y protege la información del usuario al utilizar nuestros servicios de gestión de salones y barberías.</p>
 
         <h2>1. Uso de Permisos del Dispositivo</h2>
         <div class="highlight-box">
-            <p><strong>Cámara (android.permission.CAMERA):</strong> La aplicación utiliza el sensor de la cámara única y exclusivamente para escanear el código QR de vinculación que conecta la app con el servidor del salón o barbería del usuario. <strong>Bajo ninguna circunstancia se graban videos, se toman fotografías ni se transmiten imágenes visuales a servidores remotos.</strong> El procesamiento óptico se ejecuta 100% de manera local en el teléfono móvil.</p>
+            <p><strong>Cámara (android.permission.CAMERA) y Selector de Imágenes:</strong> La aplicación solicita acceso a la cámara exclusivamente para dos funciones operativas iniciadas de forma voluntaria por el usuario:</p>
+            <ul style="margin-top: 8px; margin-bottom: 0;">
+                <li><strong>Escaneo de Código QR de vinculación:</strong> Permite conectar la app con el servidor del salón. El procesamiento óptico del QR se ejecuta 100% de manera local en el dispositivo sin grabar video ni enviar imágenes.</li>
+                <li><strong>Comprobantes de pago (Opcional):</strong> Permite al barbero o administrador tomar o adjuntar una fotografía del comprobante de transferencia al registrar o editar un corte. Esta imagen se transmite de forma cifrada (HTTPS) y se almacena únicamente en el servidor privado del salón correspondiente.</li>
+            </ul>
         </div>
         <ul>
-            <li><strong>Acceso a Internet y Estado de Red (INTERNET, ACCESS_NETWORK_STATE):</strong> Requerido para sincronizar cortes, catálogo de servicios, inventario y cierres de caja con la instancia del salón, así como detectar conectividad para activar el modo fuera de línea (Offline-First).</li>
+            <li><strong>Acceso a Internet y Estado de Red (INTERNET, ACCESS_NETWORK_STATE):</strong> Requerido para sincronizar cortes, comprobantes, catálogo de servicios, inventario y cierres de caja con la instancia del salón, así como detectar conectividad para activar el modo fuera de línea (Offline-First).</li>
         </ul>
 
         <h2>2. Información que Recopilamos</h2>
@@ -127,7 +131,7 @@
         <ul>
             <li><strong>Datos del Profesional / Barbero:</strong> Nombre completo, correo electrónico, rol dentro del salón y credenciales de acceso protegidas mediante algoritmos de cifrado de una sola vía (hash).</li>
             <li><strong>Datos de Clientes Registrados:</strong> Nombre, número telefónico y saldo de puntos de fidelización, utilizados para la reserva de citas y canje de beneficios en el comercio.</li>
-            <li><strong>Registros Operativos:</strong> Historial de cortes, ventas de insumos/productos, arqueos de caja y comisiones generadas.</li>
+            <li><strong>Registros Operativos y Comprobantes:</strong> Historial de cortes, ventas de insumos/productos, arqueos de caja, comisiones generadas y fotografías opcionales de comprobantes de pago adjuntadas por el personal.</li>
         </ul>
 
         <h2>3. Almacenamiento y Protección de Datos</h2>
@@ -142,6 +146,7 @@
         <ul>
             <li><strong>Desde la Aplicación Móvil (Sesión Iniciada):</strong> Cualquier usuario puede dirigirse al menú lateral y presionar <strong>"Eliminar Mi Cuenta"</strong>. El sistema purgará de inmediato su correo, número de teléfono y accesos del servidor.</li>
             <li><strong>Desde la Pantalla de Login (Sin Sesión o Cuenta Bloqueada):</strong> Se encuentra disponible la opción <strong>"Solicitar eliminación de cuenta"</strong>, la cual permite tramitar la baja y desvinculación inmediata ingresando su correo electrónico registrado.</li>
+            <li><strong>Desde la Web (Sin la app instalada):</strong> Puede consultar las instrucciones y solicitar la eliminación de su cuenta en <a href="delete-account.html" style="color: var(--accent);">nuestra página de Eliminación de Cuenta</a>.</li>
         </ul>
 
         <h2>6. Contacto y Responsable del Tratamiento</h2>
