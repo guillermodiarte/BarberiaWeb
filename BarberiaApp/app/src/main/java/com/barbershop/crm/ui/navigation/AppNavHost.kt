@@ -74,6 +74,28 @@ fun AppNavHost(
         }
     }
 
+    // Refrescar automáticamente desde el servidor cada vez que se cambia de pantalla en el menú
+    LaunchedEffect(currentRoute, token) {
+        if (!token.isNullOrEmpty() && !isAuthScreen) {
+            when (currentRoute) {
+                Screen.Dashboard.route -> repository.refreshAll()
+                Screen.Cortes.route,
+                Screen.Historial.route,
+                Screen.Caja.route,
+                Screen.Estadisticas.route -> repository.refreshRecords()
+                Screen.Servicios.route -> repository.refreshServices()
+                Screen.Inventario.route,
+                Screen.Ventas.route -> repository.refreshProducts()
+                Screen.Clientes.route -> repository.refreshCustomers()
+                Screen.Gastos.route -> if (isAdmin) repository.refreshExpenses()
+                Screen.Reservas.route -> {
+                    repository.refreshSettings()
+                    repository.refreshBookings()
+                }
+            }
+        }
+    }
+
     ModalNavigationDrawer(
         drawerState = drawerState,
         gesturesEnabled = !isAuthScreen,

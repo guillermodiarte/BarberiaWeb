@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -85,17 +86,44 @@ fun CortesScreen(
                         color = Slate400
                     )
                 }
-                TextButton(
-                    onClick = onNavigateToHistorial,
-                    colors = ButtonDefaults.textButtonColors(contentColor = Cyan500)
-                ) {
-                    Icon(
-                        Icons.Default.History,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("Historial", style = MaterialTheme.typography.labelMedium)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = {
+                            if (!isRefreshing) {
+                                coroutineScope.launch {
+                                    isRefreshing = true
+                                    repository.refreshRecords()
+                                    isRefreshing = false
+                                }
+                            }
+                        }
+                    ) {
+                        if (isRefreshing) {
+                            CircularProgressIndicator(
+                                color = Amber500,
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Icon(
+                                Icons.Default.Refresh,
+                                contentDescription = "Actualizar",
+                                tint = Slate400
+                            )
+                        }
+                    }
+                    TextButton(
+                        onClick = onNavigateToHistorial,
+                        colors = ButtonDefaults.textButtonColors(contentColor = Cyan500)
+                    ) {
+                        Icon(
+                            Icons.Default.History,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Historial", style = MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
 
