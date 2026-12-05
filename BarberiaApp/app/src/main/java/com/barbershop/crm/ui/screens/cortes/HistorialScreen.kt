@@ -37,12 +37,6 @@ fun HistorialScreen(
     var isRefreshing by remember { mutableStateOf(false) }
     var uploadingRecordId by remember { mutableStateOf<Long?>(null) }
 
-    LaunchedEffect(Unit) {
-        isRefreshing = true
-        repository.refreshRecords()
-        isRefreshing = false
-    }
-
     Scaffold(
         topBar = {
             TopAppBar(

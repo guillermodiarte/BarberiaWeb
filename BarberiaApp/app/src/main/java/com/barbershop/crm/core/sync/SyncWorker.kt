@@ -9,6 +9,8 @@ import com.barbershop.crm.core.network.NetworkClient
 import com.barbershop.crm.core.session.SessionManager
 import com.barbershop.crm.core.utils.ReceiptImageUtils
 import com.barbershop.crm.data.models.ServiceRecordCreateDto
+import com.barbershop.crm.data.repository.BarberRepository
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 class SyncWorker(
@@ -210,32 +212,33 @@ class SyncWorker(
             }
 
             // 8. DESCARGAR CORTES REALIZADOS
-            val recordsResp = api.getServiceRecords(limit = 100)
-            if (recordsResp.isSuccessful && recordsResp.body() != null) {
-                val entities = recordsResp.body()!!.map {
-                    ServiceRecordEntity(
-                        remoteId = it.id,
-                        serviceId = it.serviceId,
-                        serviceName = it.serviceName ?: "Servicio",
-                        barberId = it.barberId,
-                        barberName = it.barberName ?: "Barbero",
-                        customerId = it.customerId,
-                        customerName = it.customerName,
-                        customerPhone = null,
-                        price = it.price,
-                        collectedBy = it.collectedBy,
-                        paymentMethod = it.paymentMethod,
-                        notes = it.notes,
-                        receiptUrl = it.receiptUrl,
-                        createdAt = it.createdAt,
-                        isSettled = it.isSettled,
-                        barberEarnings = it.barberEarnings,
-                        shopEarnings = it.shopEarnings,
-                        syncStatus = SyncStatus.SYNCED
-                    )
+            BarberRepository.recordsSyncMutex.withLock {
+                val recordsResp = api.getServiceRecords(limit = 100)
+                if (recordsResp.isSuccessful && recordsResp.body() != null) {
+                    val entities = recordsResp.body()!!.distinctBy { it.id }.map {
+                        ServiceRecordEntity(
+                            remoteId = it.id,
+                            serviceId = it.serviceId,
+                            serviceName = it.serviceName ?: "Servicio",
+                            barberId = it.barberId,
+                            barberName = it.barberName ?: "Barbero",
+                            customerId = it.customerId,
+                            customerName = it.customerName,
+                            customerPhone = null,
+                            price = it.price,
+                            collectedBy = it.collectedBy,
+                            paymentMethod = it.paymentMethod,
+                            notes = it.notes,
+                            receiptUrl = it.receiptUrl,
+                            createdAt = it.createdAt,
+                            isSettled = it.isSettled,
+                            barberEarnings = it.barberEarnings,
+                            shopEarnings = it.shopEarnings,
+                            syncStatus = SyncStatus.SYNCED
+                        )
+                    }
+                    db.serviceRecordDao().replaceSyncedRecords(entities)
                 }
-                db.serviceRecordDao().clearSyncedRecords()
-                db.serviceRecordDao().insertAll(entities)
             }
 
             return Result.success()

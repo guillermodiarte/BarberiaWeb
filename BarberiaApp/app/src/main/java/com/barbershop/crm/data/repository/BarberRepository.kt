@@ -12,6 +12,8 @@ import com.barbershop.crm.data.models.*
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.*
@@ -21,6 +23,10 @@ class BarberRepository(private val context: Context) {
     private val db = AppDatabase.getInstance(context)
     private val networkClient = NetworkClient(context)
     private val sessionManager = SessionManager(context)
+
+    companion object {
+        val recordsSyncMutex = Mutex()
+    }
 
     fun getLocalRecords(): Flow<List<ServiceRecordEntity>> = db.serviceRecordDao().getAllRecords()
     fun getActiveShiftRecords(): Flow<List<ServiceRecordEntity>> = db.serviceRecordDao().getUnsettledRecords()
@@ -204,11 +210,11 @@ class BarberRepository(private val context: Context) {
         }
     }
 
-    suspend fun refreshRecords(): Result<Unit> {
+    suspend fun refreshRecords(): Result<Unit> = recordsSyncMutex.withLock {
         return try {
             val resp = networkClient.getApiService().getServiceRecords(limit = 100)
             if (resp.isSuccessful && resp.body() != null) {
-                val entities = resp.body()!!.map {
+                val entities = resp.body()!!.distinctBy { it.id }.map {
                     ServiceRecordEntity(
                         remoteId = it.id,
                         serviceId = it.serviceId,
@@ -230,8 +236,7 @@ class BarberRepository(private val context: Context) {
                         syncStatus = SyncStatus.SYNCED
                     )
                 }
-                db.serviceRecordDao().clearSyncedRecords()
-                db.serviceRecordDao().insertAll(entities)
+                db.serviceRecordDao().replaceSyncedRecords(entities)
                 Result.success(Unit)
             } else {
                 Result.failure(Exception("Error al obtener cortes"))

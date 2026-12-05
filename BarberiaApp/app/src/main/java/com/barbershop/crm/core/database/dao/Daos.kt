@@ -35,6 +35,12 @@ interface ServiceRecordDao {
 
     @Query("DELETE FROM service_records WHERE syncStatus = 'SYNCED'")
     suspend fun clearSyncedRecords()
+
+    @Transaction
+    suspend fun replaceSyncedRecords(records: List<ServiceRecordEntity>) {
+        clearSyncedRecords()
+        insertAll(records)
+    }
 }
 
 @Dao
