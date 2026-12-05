@@ -592,24 +592,26 @@ export const SalesTab = ({ user }) => {
             </div>
           </div>
 
-          {/* Live calculation breakdown */}
+          {/* Live calculation breakdown (comisión solo visible para admin en el cobro) */}
           <div className="p-3.5 bg-amber-500/10 border border-amber-500/30 rounded-xl space-y-1 text-xs">
             <div className="flex justify-between">
               <span className="text-slate-300">Total a Cobrar:</span>
               <strong className="text-white">${totalAmount.toLocaleString('es-AR')} ARS</strong>
             </div>
-            {barberGetsComm && (
-              <div className="flex justify-between">
-                <span className="text-slate-300">
-                  Comisión Barbero ({commType === 'fixed' ? 'Fija' : `${commValue}%`}):
-                </span>
-                <strong className="text-emerald-400">+${barberCommAmount.toLocaleString('es-AR')} ARS</strong>
-              </div>
+            {isAdmin && barberGetsComm && (
+              <>
+                <div className="flex justify-between">
+                  <span className="text-slate-300">
+                    Comisión Barbero ({commType === 'fixed' ? 'Fija' : `${commValue}%`}):
+                  </span>
+                  <strong className="text-emerald-400">+${barberCommAmount.toLocaleString('es-AR')} ARS</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-300">Ingreso Barbería:</span>
+                  <strong className="text-amber-400">${shopEarnings.toLocaleString('es-AR')} ARS</strong>
+                </div>
+              </>
             )}
-            <div className="flex justify-between">
-              <span className="text-slate-300">Ingreso Barbería:</span>
-              <strong className="text-amber-400">${shopEarnings.toLocaleString('es-AR')} ARS</strong>
-            </div>
           </div>
 
           <div className="flex justify-end space-x-2 pt-2">

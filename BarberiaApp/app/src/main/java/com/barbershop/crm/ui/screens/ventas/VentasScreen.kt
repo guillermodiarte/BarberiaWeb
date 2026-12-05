@@ -420,28 +420,22 @@ fun VentasScreen(
             }
         }
 
-        // 5. RESUMEN DE COMISIÓN Y TOTAL
+        // 5. RESUMEN TOTAL (sin mostrar comisión al cliente)
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = Slate900),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Total a cobrar:", color = Slate400, style = MaterialTheme.typography.bodySmall)
-                        Text(formatPrice(totalSale), color = Slate50, fontWeight = FontWeight.Bold)
-                    }
-                    if (isBarberSeller && totalSale > 0) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(
-                                text = if (commType == "fixed") "Tu comisión (Fija):" else "Tu comisión (${commValue.toInt()}%):",
-                                color = Slate400,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            Text("+${formatPrice(estimatedCommission)}", color = Emerald500, fontWeight = FontWeight.Bold)
-                        }
-                    }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Total a cobrar:", color = Slate300, style = MaterialTheme.typography.bodyMedium)
+                    Text(formatPrice(totalSale), color = Amber400, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -523,7 +517,7 @@ fun VentasScreen(
 
         Dialog(
             onDismissRequest = { showProductPicker = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = true)
         ) {
             Scaffold(
                 topBar = {
@@ -534,22 +528,31 @@ fun VentasScreen(
                                 Icon(Icons.Default.ArrowBack, contentDescription = "Volver", tint = Slate50)
                             }
                         },
+                        actions = {
+                            TextButton(onClick = { showProductPicker = false }) {
+                                Text("Listo", color = Amber400, fontWeight = FontWeight.Bold)
+                            }
+                        },
                         colors = TopAppBarDefaults.topAppBarColors(containerColor = Slate900)
                     )
                 },
                 bottomBar = {
-                    Surface(color = Slate900, shadowElevation = 8.dp) {
+                    Surface(
+                        color = Slate900,
+                        shadowElevation = 8.dp,
+                        modifier = Modifier.navigationBarsPadding()
+                    ) {
                         Button(
                             onClick = { showProductPicker = false },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp)
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
                                 .height(50.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Amber500),
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Text(
-                                text = "Confirmar (${cartItems.sumOf { it.quantity }} prod. · ${formatPrice(totalSale)})",
+                                text = "Listo (${cartItems.sumOf { it.quantity }} prod. · ${formatPrice(totalSale)})",
                                 color = Slate950,
                                 fontWeight = FontWeight.Bold
                             )
