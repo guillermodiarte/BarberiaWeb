@@ -63,7 +63,10 @@ interface ApiService {
 
     // Clientes & Fidelización
     @GET("api/customers")
-    suspend fun getCustomers(@Query("search") search: String? = null): Response<List<CustomerDto>>
+    suspend fun getCustomers(
+        @Query("search") search: String? = null,
+        @Query("limit") limit: Int = 500
+    ): Response<List<CustomerDto>>
 
     @POST("api/customers")
     suspend fun createCustomer(@Body customer: CustomerCreateDto): Response<CustomerDto>

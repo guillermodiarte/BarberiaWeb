@@ -56,7 +56,7 @@ export const SalesTab = ({ user }) => {
         api.getProductSales(),
         api.getInventory({ category: 'resale' }),
         api.getBarbers(false),
-        api.getCustomers().catch(() => []),
+        api.getCustomers({ limit: 500 }).catch(() => []),
         api.getPublicSettings().catch(() => ({}))
       ]);
       setSales(salesRes || []);
@@ -95,6 +95,8 @@ export const SalesTab = ({ user }) => {
     setNewCustomerName('');
     setNewCustomerPhone('');
     setIsModalOpen(true);
+    // Refrescar catálogo y clientes al abrir para ver altas recientes desde la app móvil
+    loadData();
   };
 
   const toggleOrAddProductToCart = (prod) => {

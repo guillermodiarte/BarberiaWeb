@@ -26,6 +26,7 @@ class BarberRepository(private val context: Context) {
 
     companion object {
         val recordsSyncMutex = Mutex()
+        val pendingUploadMutex = Mutex()
     }
 
     fun getLocalRecords(): Flow<List<ServiceRecordEntity>> = db.serviceRecordDao().getAllRecords()
@@ -218,7 +219,73 @@ class BarberRepository(private val context: Context) {
         }
     }
 
+    suspend fun syncPendingNow() = pendingUploadMutex.withLock {
+        try {
+            val api = networkClient.getApiService()
+            val pending = db.serviceRecordDao().getPendingCreationRecords()
+            var uploadedAny = false
+            for (record in pending) {
+                var uploadedReceiptUrl: String? = record.receiptUrl
+                if (uploadedReceiptUrl == null && !record.localReceiptPath.isNullOrBlank()) {
+                    val f = File(record.localReceiptPath)
+                    if (f.exists()) {
+                        val upResp = api.uploadCutReceipt(ReceiptImageUtils.fileToMultipart(f))
+                        if (upResp.isSuccessful && upResp.body() != null) {
+                            uploadedReceiptUrl = upResp.body()!!.url
+                        }
+                    }
+                }
+                val createDto = ServiceRecordCreateDto(
+                    serviceId = record.serviceId,
+                    barberId = record.barberId,
+                    customerId = record.customerId,
+                    customerName = record.customerName,
+                    customerPhone = record.customerPhone,
+                    collectedBy = record.collectedBy,
+                    paymentMethod = record.paymentMethod,
+                    notes = record.notes,
+                    receiptUrl = uploadedReceiptUrl
+                )
+                val response = api.createServiceRecord(createDto)
+                if (response.isSuccessful && response.body() != null) {
+                    val remote = response.body()!!
+                    db.serviceRecordDao().updateRecord(
+                        record.copy(
+                            remoteId = remote.id,
+                            receiptUrl = remote.receiptUrl ?: uploadedReceiptUrl,
+                            localReceiptPath = null,
+                            barberEarnings = remote.barberEarnings,
+                            shopEarnings = remote.shopEarnings,
+                            syncStatus = SyncStatus.SYNCED
+                        )
+                    )
+                    uploadedAny = true
+                }
+            }
+
+            val pendingReceipts = db.serviceRecordDao().getPendingReceiptUploadRecords()
+            for (rec in pendingReceipts) {
+                val f = rec.localReceiptPath?.let { File(it) }
+                if (rec.remoteId != null && f != null && f.exists()) {
+                    val upResp = api.attachCutReceipt(rec.remoteId, ReceiptImageUtils.fileToMultipart(f))
+                    if (upResp.isSuccessful && upResp.body() != null) {
+                        db.serviceRecordDao().updateRecord(
+                            rec.copy(receiptUrl = upResp.body()!!.receiptUrl, localReceiptPath = null)
+                        )
+                    } else if (upResp.code() == 403) {
+                        db.serviceRecordDao().updateRecord(rec.copy(localReceiptPath = null))
+                    }
+                }
+            }
+
+            if (uploadedAny) {
+                refreshCustomers()
+            }
+        } catch (_: Exception) { }
+    }
+
     suspend fun refreshRecords(): Result<Unit> = recordsSyncMutex.withLock {
+        syncPendingNow()
         return try {
             val resp = networkClient.getApiService().getServiceRecords(limit = 100)
             if (resp.isSuccessful && resp.body() != null) {
@@ -367,6 +434,7 @@ class BarberRepository(private val context: Context) {
         )
 
         val localId = db.serviceRecordDao().insertRecord(record)
+        syncPendingNow()
         triggerSync()
         return localId
     }
