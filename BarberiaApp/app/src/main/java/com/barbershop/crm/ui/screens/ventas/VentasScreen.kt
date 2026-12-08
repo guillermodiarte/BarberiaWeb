@@ -47,7 +47,8 @@ data class CartProductItem(
 @Composable
 fun VentasScreen(
     repository: BarberRepository,
-    sessionManager: SessionManager
+    sessionManager: SessionManager,
+    onPickerVisibilityChange: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -66,6 +67,14 @@ fun VentasScreen(
     var cartItems by remember { mutableStateOf<List<CartProductItem>>(emptyList()) }
     var showProductPicker by remember { mutableStateOf(false) }
     var paymentMethod by remember { mutableStateOf("cash") }
+
+    LaunchedEffect(showProductPicker) {
+        onPickerVisibilityChange(showProductPicker)
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { onPickerVisibilityChange(false) }
+    }
 
     // Cliente existente o nuevo
     var customerQuery by remember { mutableStateOf("") }
@@ -166,9 +175,6 @@ fun VentasScreen(
                             color = Slate50,
                             fontWeight = FontWeight.Bold
                         )
-                    }
-                    TextButton(onClick = { showProductPicker = false }) {
-                        Text("Listo", color = Amber400, fontWeight = FontWeight.Bold)
                     }
                 }
             }

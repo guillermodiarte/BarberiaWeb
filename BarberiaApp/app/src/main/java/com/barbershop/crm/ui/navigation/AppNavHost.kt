@@ -57,6 +57,7 @@ fun AppNavHost(
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showDeleteAccountDialog by remember { mutableStateOf(false) }
+    var isProductPickerOpen by remember { mutableStateOf(false) }
 
     if (token == "loading") return
 
@@ -315,7 +316,7 @@ fun AppNavHost(
     ) {
         Scaffold(
             topBar = {
-                if (!isAuthScreen && currentRoute != Screen.NuevoCorte.route) {
+                if (!isAuthScreen && currentRoute != Screen.NuevoCorte.route && !(isProductPickerOpen && currentRoute == Screen.Ventas.route)) {
                     TopAppBar(
                         title = {
                             Column {
@@ -379,7 +380,7 @@ fun AppNavHost(
                 }
             },
             bottomBar = {
-                if (!isAuthScreen) {
+                if (!isAuthScreen && !(isProductPickerOpen && currentRoute == Screen.Ventas.route)) {
                     NavigationBar(
                         containerColor = Slate900,
                         contentColor = Slate400
@@ -502,7 +503,11 @@ fun AppNavHost(
                 }
 
                 composable(Screen.Ventas.route) {
-                    VentasScreen(repository = repository, sessionManager = sessionManager)
+                    VentasScreen(
+                        repository = repository,
+                        sessionManager = sessionManager,
+                        onPickerVisibilityChange = { isProductPickerOpen = it }
+                    )
                 }
 
                 composable(Screen.Gastos.route) {
