@@ -27,6 +27,7 @@ def get_default_settings():
         "allow_barber_collection": ("false", "Permitir que los barberos cobren directamente por transferencia a sus cuentas"),
         "points_per_ars": ("0.01", "Puntos de fidelidad por cada peso argentino gastado"),
         "barbershop_name": (os.getenv("BARBERSHOP_NAME", "BarberShop Elite"), "Nombre comercial de la barbería"),
+        "barbershop_short_code": ("elite", "Código corto único para vincular la App Móvil"),
         "barbershop_phone": (os.getenv("BARBERSHOP_PHONE", "+54 9 11 5555-1234"), "Teléfono / WhatsApp de atención"),
         "barbershop_address": (os.getenv("BARBERSHOP_ADDRESS", "Av. Santa Fe 2450, CABA"), "Dirección del local"),
         "barbershop_google_maps_url": (os.getenv("BARBERSHOP_GOOGLE_MAPS_URL", "https://maps.google.com/?q=Av.+Santa+Fe+2450,+CABA"), "Enlace o ubicación de Google Maps de la barbería"),
@@ -85,17 +86,18 @@ def update_setting(
     db: Session = Depends(get_db),
     admin: User = Depends(require_admin)
 ):
-    # Solo el SuperAdmin puede activar/desactivar el programa de puntos del sistema
-    if key == "loyalty_program_enabled":
+    # Solo el SuperAdmin puede activar/desactivar el programa de puntos o cambiar el código corto
+    if key in ("loyalty_program_enabled", "barbershop_short_code"):
         is_super = admin.role == "superadmin" or admin.email == "guillermo.diarte@gmail.com"
         if not is_super:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Solo el SuperAdmin tiene permisos para activar o desactivar el programa de fidelización y puntos."
+                detail="Solo el SuperAdmin tiene permisos para modificar esta configuración."
             )
-        sec_loyalty = db.query(SystemSetting).filter(SystemSetting.key == "section_loyalty_enabled").first()
-        if sec_loyalty:
-            sec_loyalty.value = setting_in.value
+        if key == "loyalty_program_enabled":
+            sec_loyalty = db.query(SystemSetting).filter(SystemSetting.key == "section_loyalty_enabled").first()
+            if sec_loyalty:
+                sec_loyalty.value = setting_in.value
 
     setting = db.query(SystemSetting).filter(SystemSetting.key == key).first()
     if not setting:
