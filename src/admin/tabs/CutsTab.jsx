@@ -96,9 +96,9 @@ export const CutsTab = ({ user }) => {
       if (dateTo) params.date_to = dateTo;
 
       const [recordsRes, servicesRes, barbersRes, settingsRes] = await Promise.all([
-        api.getServiceRecords(params),
-        api.getServices(false),
-        api.getBarbers(false, true),
+        api.getServiceRecords(params).catch((err) => { console.error('Error records:', err); return []; }),
+        api.getServices(false).catch((err) => { console.error('Error services:', err); return []; }),
+        api.getBarbers(false, true).catch((err) => { console.error('Error barbers:', err); return []; }),
         api.getPublicSettings().catch(() => ({}))
       ]);
       setRecords(recordsRes || []);
@@ -173,6 +173,12 @@ export const CutsTab = ({ user }) => {
 
   const handleOpenCreateModal = () => {
     setModalError('');
+    if (services.length === 0 || barbers.length === 0) {
+      loadData();
+    }
+    if (services.length > 0 && !serviceId) {
+      setServiceId(String(services[0].id));
+    }
     if (!isAdmin) {
       setBarberId(String(user.id));
     } else if (barbers.length > 0 && !barberId) {
