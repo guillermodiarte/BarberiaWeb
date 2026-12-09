@@ -49,8 +49,8 @@ def record_service_cut(
     if not service:
         raise HTTPException(status_code=404, detail="Servicio no encontrado o inactivo")
 
-    # Validate collection authorization: if barber collected, check if enabled
-    if record_in.collected_by == "barber" or record_in.payment_method == "transfer_barber":
+    # Validate collection authorization: only block direct transfer to barber if disabled
+    if record_in.payment_method == "transfer_barber":
         allow_barber_coll = db.query(SystemSetting).filter(SystemSetting.key == "allow_barber_collection").first()
         is_allowed = allow_barber_coll.value.lower() == "true" if allow_barber_coll else False
         if not is_allowed and current_user.role != "admin":

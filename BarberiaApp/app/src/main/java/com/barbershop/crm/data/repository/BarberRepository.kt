@@ -235,13 +235,14 @@ class BarberRepository(private val context: Context) {
                         }
                     }
                 }
+                val normalizedCollectedBy = if (record.paymentMethod == "transfer_barber") "barber" else "admin"
                 val createDto = ServiceRecordCreateDto(
                     serviceId = record.serviceId,
                     barberId = record.barberId,
                     customerId = record.customerId,
                     customerName = record.customerName,
                     customerPhone = record.customerPhone,
-                    collectedBy = record.collectedBy,
+                    collectedBy = normalizedCollectedBy,
                     paymentMethod = record.paymentMethod,
                     notes = record.notes,
                     receiptUrl = uploadedReceiptUrl,
