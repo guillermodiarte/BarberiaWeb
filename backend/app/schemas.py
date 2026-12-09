@@ -61,7 +61,7 @@ class CustomerBase(BaseModel):
     notes: Optional[str] = None
 
 class CustomerCreate(CustomerBase):
-    pass
+    reassign_phone: Optional[bool] = False
 
 class CustomerUpdate(BaseModel):
     full_name: Optional[str] = None
@@ -70,6 +70,7 @@ class CustomerUpdate(BaseModel):
     email: Optional[str] = None
     notes: Optional[str] = None
     loyalty_points: Optional[int] = None
+    reassign_phone: Optional[bool] = False
 
 class CustomerOut(CustomerBase):
     id: int
@@ -169,6 +170,7 @@ class ServiceRecordCreate(BaseModel):
     customer_name: Optional[str] = None
     customer_phone: Optional[str] = None
     customer_dni: Optional[str] = None
+    reassign_phone: Optional[bool] = False
 
     price_override: Optional[float] = None  # in case of custom discount/price
     collected_by: str  # "barber" | "admin"
@@ -183,6 +185,7 @@ class ServiceRecordUpdate(BaseModel):
     customer_id: Optional[int] = None
     customer_name: Optional[str] = None
     customer_phone: Optional[str] = None
+    reassign_phone: Optional[bool] = False
     price_override: Optional[float] = None
     collected_by: Optional[str] = None
     payment_method: Optional[str] = None
@@ -226,6 +229,7 @@ class ProductSaleCreate(BaseModel):
     customer_id: Optional[int] = None
     customer_name: Optional[str] = None
     customer_phone: Optional[str] = None
+    reassign_phone: Optional[bool] = False
     quantity: int = 1
     collected_by: str  # "barber" | "admin"
     payment_method: str  # "cash" | "transfer_shop" | "transfer_barber"
@@ -243,6 +247,7 @@ class ProductSaleBatchCreate(BaseModel):
     customer_id: Optional[int] = None
     customer_name: Optional[str] = None
     customer_phone: Optional[str] = None
+    reassign_phone: Optional[bool] = False
     collected_by: str  # "barber" | "admin"
     payment_method: str  # "cash" | "transfer_shop" | "transfer_barber"
     notes: Optional[str] = None

@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../api';
 import { Modal, ConfirmDialog, NotificationModal } from '../../components/common/Modal';
+import PhoneConflictModal from '../components/PhoneConflictModal';
 
 export const LoyaltyTab = ({ user }) => {
   const [customers, setCustomers] = useState([]);
@@ -14,6 +15,8 @@ export const LoyaltyTab = ({ user }) => {
   });
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [phoneConflict, setPhoneConflict] = useState(null);
+  const [conflictLoading, setConflictLoading] = useState(false);
 
   // Points history modal
   const [historyCustomer, setHistoryCustomer] = useState(null);
@@ -225,7 +228,22 @@ export const LoyaltyTab = ({ user }) => {
       setIsCreateCustomerOpen(false);
       loadData();
     } catch (err) {
-      setCreateCustomerError(err.message || 'Error al registrar cliente');
+      if (err.status === 409 && err.detail?.code === 'PHONE_ALREADY_EXISTS') {
+        setPhoneConflict({
+          existingCustomer: err.detail.existing_customer,
+          message: err.detail.message,
+          mode: 'create',
+          pendingPayload: {
+            full_name: newFullName.trim(),
+            phone: newPhone.trim(),
+            dni: newDni.trim() || null,
+            email: newEmail.trim() || null,
+            notes: newNotes.trim() || null
+          }
+        });
+      } else {
+        setCreateCustomerError(err.message || 'Error al registrar cliente');
+      }
     } finally {
       setCreateCustomerSubmitting(false);
     }
@@ -262,7 +280,24 @@ export const LoyaltyTab = ({ user }) => {
       setEditingCustomer(null);
       loadData();
     } catch (err) {
-      setEditError(err.message || 'Error al actualizar datos del cliente');
+      if (err.status === 409 && err.detail?.code === 'PHONE_ALREADY_EXISTS') {
+        setPhoneConflict({
+          existingCustomer: err.detail.existing_customer,
+          message: err.detail.message,
+          mode: 'edit',
+          customerId: editingCustomer.id,
+          pendingPayload: {
+            full_name: editFullName.trim(),
+            phone: editPhone.trim(),
+            dni: editDni.trim() || null,
+            email: editEmail.trim() || null,
+            loyalty_points: parseInt(editLoyaltyPoints) || 0,
+            notes: editNotes.trim() || null
+          }
+        });
+      } else {
+        setEditError(err.message || 'Error al actualizar datos del cliente');
+      }
     } finally {
       setEditSubmitting(false);
     }
@@ -959,6 +994,37 @@ export const LoyaltyTab = ({ user }) => {
         title="¡Canje Exitoso!"
         message={redeemSuccessMsg}
         type="success"
+      />
+
+      <PhoneConflictModal
+        conflict={phoneConflict}
+        loading={conflictLoading}
+        onReassign={async () => {
+          if (!phoneConflict) return;
+          setConflictLoading(true);
+          try {
+            const payload = { ...phoneConflict.pendingPayload, reassign_phone: true };
+            if (phoneConflict.mode === 'create') {
+              await api.createCustomer(payload);
+              setIsCreateCustomerOpen(false);
+            } else {
+              await api.updateCustomer(phoneConflict.customerId, payload);
+              setEditingCustomer(null);
+            }
+            setPhoneConflict(null);
+            loadData();
+          } catch (err) {
+            if (phoneConflict.mode === 'create') {
+              setCreateCustomerError(err.message || 'Error al registrar cliente');
+            } else {
+              setEditError(err.message || 'Error al actualizar datos del cliente');
+            }
+            setPhoneConflict(null);
+          } finally {
+            setConflictLoading(false);
+          }
+        }}
+        onEditPhone={() => setPhoneConflict(null)}
       />
     </div>
   );

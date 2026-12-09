@@ -244,7 +244,8 @@ class BarberRepository(private val context: Context) {
                     collectedBy = record.collectedBy,
                     paymentMethod = record.paymentMethod,
                     notes = record.notes,
-                    receiptUrl = uploadedReceiptUrl
+                    receiptUrl = uploadedReceiptUrl,
+                    reassignPhone = record.reassignPhone
                 )
                 val response = api.createServiceRecord(createDto)
                 if (response.isSuccessful && response.body() != null) {
@@ -400,7 +401,8 @@ class BarberRepository(private val context: Context) {
         collectedBy: String,
         paymentMethod: String,
         notes: String?,
-        localReceiptPath: String? = null
+        localReceiptPath: String? = null,
+        reassignPhone: Boolean = false
     ): Long {
         val nowFormatted = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
         val role = sessionManager.getRole()
@@ -430,6 +432,7 @@ class BarberRepository(private val context: Context) {
             createdAt = nowFormatted,
             barberEarnings = barberEarnings,
             shopEarnings = shopEarnings,
+            reassignPhone = reassignPhone,
             syncStatus = SyncStatus.PENDING_CREATION
         )
 
@@ -469,9 +472,27 @@ class BarberRepository(private val context: Context) {
     }
 
     // Clientes
-    suspend fun createCustomer(name: String, phone: String, email: String?, notes: String?): Result<CustomerDto> {
+    suspend fun findLocalCustomerByPhone(phone: String, excludeCustomerId: Int? = null): CustomerEntity? {
+        val clean = phone.filter { it.isDigit() }
+        if (clean.length < 6) return null
+        val norm = if (clean.length > 10) clean.takeLast(10) else clean
+        val all = db.customerDao().getAllCustomersList()
+        return all.firstOrNull { c ->
+            if (excludeCustomerId != null && c.id == excludeCustomerId) return@firstOrNull false
+            val cDigits = c.phone.filter { it.isDigit() }
+            if (cDigits.length < 6) return@firstOrNull false
+            val cNorm = if (cDigits.length > 10) cDigits.takeLast(10) else cDigits
+            cNorm == norm || (cNorm.length == 10 && norm.length >= 7 && cNorm.endsWith(norm)) || (norm.length == 10 && cNorm.length >= 7 && norm.endsWith(cNorm))
+        }
+    }
+
+    suspend fun clearCustomerPhoneLocally(customerId: Int) {
+        db.customerDao().updateCustomerPhone(customerId, "S/T")
+    }
+
+    suspend fun createCustomer(name: String, phone: String, email: String?, notes: String?, reassignPhone: Boolean = false): Result<CustomerDto> {
         return try {
-            val resp = networkClient.getApiService().createCustomer(CustomerCreateDto(name, phone, null, email, notes))
+            val resp = networkClient.getApiService().createCustomer(CustomerCreateDto(name, phone, null, email, notes, reassignPhone))
             if (resp.isSuccessful && resp.body() != null) {
                 val c = resp.body()!!
                 db.customerDao().insertCustomer(

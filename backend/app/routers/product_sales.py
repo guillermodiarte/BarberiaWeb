@@ -9,6 +9,7 @@ from backend.app.models import ProductSale, Product, User, Customer, LoyaltyTran
 from backend.app.schemas import ProductSaleCreate, ProductSaleBatchCreate, ProductSaleOut
 from backend.app.auth import require_barber_or_admin, require_admin
 from backend.app.utils import phones_match
+from backend.app.routers.customers import resolve_customer_for_transaction
 
 router = APIRouter(prefix="/api/product-sales", tags=["Ventas de Productos de Reventa"])
 
@@ -19,33 +20,14 @@ def _get_setting(db: Session, key: str, default: str) -> str:
 
 
 def _resolve_customer(db: Session, sale_in: ProductSaleCreate) -> Optional[Customer]:
-    if sale_in.customer_id:
-        cust = db.query(Customer).filter(Customer.id == sale_in.customer_id).first()
-        if cust:
-            return cust
-
-    phone = sale_in.customer_phone.strip() if sale_in.customer_phone else ""
-    name = sale_in.customer_name.strip() if sale_in.customer_name else ""
-
-    if phone:
-        all_customers = db.query(Customer).all()
-        for c in all_customers:
-            if phones_match(c.phone, phone):
-                if name and (not c.full_name or c.full_name == "Cliente"):
-                    c.full_name = name
-                return c
-
-    if name or phone:
-        new_c = Customer(
-            full_name=name if name else "Cliente",
-            phone=phone if phone else "S/T",
-            loyalty_points=0
-        )
-        db.add(new_c)
-        db.flush()
-        return new_c
-
-    return None
+    return resolve_customer_for_transaction(
+        db=db,
+        customer_id=sale_in.customer_id,
+        customer_name=sale_in.customer_name,
+        customer_phone=sale_in.customer_phone,
+        reassign_phone=bool(sale_in.reassign_phone),
+        require_phone_if_missing=False,
+    )
 
 
 @router.post("", response_model=ProductSaleOut, status_code=status.HTTP_201_CREATED)
@@ -203,16 +185,13 @@ def record_product_sale_batch(
         barber = db.query(User).filter(User.id == barber_id, User.is_active == True).first()
 
     # Resolve customer once
-    customer = _resolve_customer(
-        db,
-        ProductSaleCreate(
-            product_id=batch_in.items[0].product_id,
-            customer_id=batch_in.customer_id,
-            customer_name=batch_in.customer_name,
-            customer_phone=batch_in.customer_phone,
-            collected_by=batch_in.collected_by,
-            payment_method=batch_in.payment_method,
-        )
+    customer = resolve_customer_for_transaction(
+        db=db,
+        customer_id=batch_in.customer_id,
+        customer_name=batch_in.customer_name,
+        customer_phone=batch_in.customer_phone,
+        reassign_phone=bool(batch_in.reassign_phone),
+        require_phone_if_missing=False,
     )
     customer_id = customer.id if customer else None
 

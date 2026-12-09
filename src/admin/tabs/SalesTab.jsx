@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../api';
 import { Modal, ConfirmDialog } from '../../components/common/Modal';
+import PhoneConflictModal from '../components/PhoneConflictModal';
 
 const normalizePhoneForWa = (phone) => {
   if (!phone || phone === 'S/T') return '';
@@ -23,6 +24,8 @@ export const SalesTab = ({ user }) => {
   // New Multi-Product Sale Modal
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isCatalogOpen, setIsCatalogOpen] = useState(false);
+  const [phoneConflict, setPhoneConflict] = useState(null);
+  const [conflictLoading, setConflictLoading] = useState(false);
   const [catalogSearch, setCatalogSearch] = useState('');
   const [cartItems, setCartItems] = useState([]); // [{ product, quantity, redeemPointsDiscount }]
   const [barberId, setBarberId] = useState('');
@@ -162,7 +165,27 @@ export const SalesTab = ({ user }) => {
       setCreatedBatchSales(resList);
       loadData();
     } catch (err) {
-      setModalError(err.message || 'Error al registrar venta');
+      if (err.status === 409 && err.detail?.code === 'PHONE_ALREADY_EXISTS') {
+        setPhoneConflict({
+          existingCustomer: err.detail.existing_customer,
+          message: err.detail.message,
+          pendingPayload: {
+            items: cartItems.map(i => ({
+              product_id: i.product.id,
+              quantity: i.quantity,
+              redeem_points_discount: i.redeemPointsDiscount
+            })),
+            barber_id: barberId ? parseInt(barberId) : null,
+            customer_id: selectedCustomer ? selectedCustomer.id : null,
+            customer_name: !selectedCustomer && newCustomerName.trim() ? newCustomerName.trim() : null,
+            customer_phone: !selectedCustomer && newCustomerPhone.trim() ? newCustomerPhone.trim() : null,
+            collected_by: collectedBy,
+            payment_method: paymentMethod
+          }
+        });
+      } else {
+        setModalError(err.message || 'Error al registrar venta');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -793,6 +816,31 @@ export const SalesTab = ({ user }) => {
         message="¿Estás seguro de anular esta venta? El stock del producto se restablecerá automáticamente."
         isDanger={true}
         confirmText="Sí, Anular Venta"
+      />
+
+      <PhoneConflictModal
+        conflict={phoneConflict}
+        loading={conflictLoading}
+        onReassign={async () => {
+          if (!phoneConflict) return;
+          setConflictLoading(true);
+          try {
+            const resList = await api.createProductSaleBatch({
+              ...phoneConflict.pendingPayload,
+              reassign_phone: true,
+            });
+            setPhoneConflict(null);
+            setIsModalOpen(false);
+            setCreatedBatchSales(resList);
+            loadData();
+          } catch (err) {
+            setModalError(err.message || 'Error al registrar venta');
+            setPhoneConflict(null);
+          } finally {
+            setConflictLoading(false);
+          }
+        }}
+        onEditPhone={() => setPhoneConflict(null)}
       />
     </div>
   );

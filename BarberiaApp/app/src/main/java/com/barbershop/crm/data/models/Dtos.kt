@@ -88,7 +88,8 @@ data class ServiceRecordCreateDto(
     @SerializedName("collected_by") val collectedBy: String,
     @SerializedName("payment_method") val paymentMethod: String,
     val notes: String?,
-    @SerializedName("receipt_url") val receiptUrl: String? = null
+    @SerializedName("receipt_url") val receiptUrl: String? = null,
+    @SerializedName("reassign_phone") val reassignPhone: Boolean = false
 )
 
 data class UploadReceiptResponse(
@@ -112,7 +113,8 @@ data class CustomerCreateDto(
     val phone: String,
     val dni: String? = null,
     val email: String? = null,
-    val notes: String? = null
+    val notes: String? = null,
+    @SerializedName("reassign_phone") val reassignPhone: Boolean = false
 )
 
 data class ProductDto(
@@ -168,7 +170,8 @@ data class ProductSaleBatchCreateDto(
     @SerializedName("customer_phone") val customerPhone: String? = null,
     @SerializedName("collected_by") val collectedBy: String,
     @SerializedName("payment_method") val paymentMethod: String,
-    val notes: String? = null
+    val notes: String? = null,
+    @SerializedName("reassign_phone") val reassignPhone: Boolean = false
 )
 
 data class ProductSaleDto(

@@ -67,6 +67,7 @@ fun NuevoCorteScreen(
     var paymentMethod by remember { mutableStateOf("cash") } // cash, transfer_barber, transfer_shop
     var notes by remember { mutableStateOf("") }
     var submitting by remember { mutableStateOf(false) }
+    var conflictCustomer by remember { mutableStateOf<CustomerEntity?>(null) }
 
     val context = LocalContext.current
     var selectedReceiptFile by remember { mutableStateOf<File?>(null) }
@@ -308,7 +309,7 @@ fun NuevoCorteScreen(
                                     .clickable {
                                         selectedCustomer = c
                                         customerQuery = c.name
-                                        customerPhone = c.phone ?: ""
+                                        customerPhone = if (c.phone.isBlank() || c.phone == "S/T") "" else c.phone
                                         suggestedCustomers = emptyList()
                                     }
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -331,6 +332,7 @@ fun NuevoCorteScreen(
             }
 
             if (selectedCustomer != null) {
+                val missingPhone = selectedCustomer!!.phone.isBlank() || selectedCustomer!!.phone == "S/T"
                 Card(
                     colors = CardDefaults.cardColors(containerColor = Emerald500.copy(alpha = 0.15f)),
                     shape = RoundedCornerShape(10.dp)
@@ -342,9 +344,39 @@ fun NuevoCorteScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(text = "Cliente seleccionado: ${selectedCustomer!!.name}", color = Emerald500, fontWeight = FontWeight.Bold)
+                        Column {
+                            Text(text = "Cliente seleccionado: ${selectedCustomer!!.name}", color = Emerald500, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = if (missingPhone) "Sin teléfono registrado" else "Tel: ${selectedCustomer!!.phone}",
+                                color = if (missingPhone) Amber400 else Slate400,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
                         Text(text = "Acumula puntos", color = Emerald500, style = MaterialTheme.typography.bodySmall)
                     }
+                }
+                if (missingPhone) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Este cliente se quedó sin teléfono. Ingresá su nuevo número para continuar:",
+                        color = Amber400,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    OutlinedTextField(
+                        value = customerPhone,
+                        onValueChange = { customerPhone = it },
+                        label = { Text("Nuevo Teléfono / WhatsApp *", color = Amber400) },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Slate50,
+                            unfocusedTextColor = Slate200,
+                            focusedBorderColor = Amber500,
+                            unfocusedBorderColor = Amber500.copy(alpha = 0.6f)
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    )
                 }
             } else {
                 OutlinedTextField(
@@ -493,8 +525,22 @@ fun NuevoCorteScreen(
             // BOTÓN GUARDAR (OFFLINE-FIRST)
             Button(
                 onClick = {
+                    val missingPhone = selectedCustomer != null && (selectedCustomer!!.phone.isBlank() || selectedCustomer!!.phone == "S/T")
+                    if (missingPhone && customerPhone.isBlank()) {
+                        Toast.makeText(context, "Este cliente no tiene teléfono. Ingresá su nuevo número.", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
                     submitting = true
                     coroutineScope.launch {
+                        if (customerPhone.isNotBlank() && (selectedCustomer == null || missingPhone)) {
+                            val existing = repository.findLocalCustomerByPhone(customerPhone, excludeCustomerId = selectedCustomer?.id)
+                            if (existing != null) {
+                                conflictCustomer = existing
+                                submitting = false
+                                return@launch
+                            }
+                        }
+
                         val barberId = sessionManager.getUserId()
                         val barberName = sessionManager.getFullName()
 
@@ -517,7 +563,8 @@ fun NuevoCorteScreen(
                             collectedBy = "barber",
                             paymentMethod = paymentMethod,
                             notes = notes.ifBlank { null },
-                            localReceiptPath = selectedReceiptFile?.absolutePath
+                            localReceiptPath = selectedReceiptFile?.absolutePath,
+                            reassignPhone = false
                         )
 
                         submitting = false
@@ -540,6 +587,67 @@ fun NuevoCorteScreen(
                 }
             }
         }
+    }
+
+    if (conflictCustomer != null) {
+        AlertDialog(
+            onDismissRequest = { conflictCustomer = null },
+            containerColor = Slate900,
+            titleContentColor = Slate50,
+            textContentColor = Slate200,
+            title = { Text("Número ya registrado", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "El número $customerPhone ya pertenece a ${conflictCustomer!!.fullName} (${conflictCustomer!!.loyaltyPoints} pts).\n\n" +
+                    "¿Querés crear el nuevo cliente y quitarle el teléfono al anterior (conservará sus puntos y se le pedirá un nuevo número en su próximo corte), o preferís volver a escribir el número?"
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val target = conflictCustomer ?: return@Button
+                        conflictCustomer = null
+                        submitting = true
+                        coroutineScope.launch {
+                            repository.clearCustomerPhoneLocally(target.id)
+                            val barberId = sessionManager.getUserId()
+                            val barberName = sessionManager.getFullName()
+                            val serviceToSave = selectedService ?: ServiceEntity(
+                                id = 1,
+                                name = "Corte Clásico",
+                                description = null,
+                                durationMinutes = 35,
+                                price = 8000.0,
+                                isActive = true
+                            )
+                            repository.createServiceRecord(
+                                service = serviceToSave,
+                                barberId = if (barberId > 0) barberId else 1,
+                                barberName = if (barberName.isNotEmpty()) barberName else "Barbero",
+                                customerId = selectedCustomer?.id,
+                                customerName = selectedCustomer?.name ?: customerQuery.ifBlank { null },
+                                customerPhone = customerPhone.ifBlank { null },
+                                collectedBy = "barber",
+                                paymentMethod = paymentMethod,
+                                notes = notes.ifBlank { null },
+                                localReceiptPath = selectedReceiptFile?.absolutePath,
+                                reassignPhone = true
+                            )
+                            submitting = false
+                            onNavigateBack()
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Amber500)
+                ) {
+                    Text("Crear nuevo y quitar al anterior", color = Slate950, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { conflictCustomer = null }) {
+                    Text("Volver a escribir", color = Slate300)
+                }
+            }
+        )
     }
 }
 
@@ -571,5 +679,66 @@ fun PaymentOptionChip(
                 style = MaterialTheme.typography.bodyMedium
             )
         }
+    }
+
+    if (conflictCustomer != null) {
+        AlertDialog(
+            onDismissRequest = { conflictCustomer = null },
+            containerColor = Slate900,
+            titleContentColor = Slate50,
+            textContentColor = Slate200,
+            title = { Text("Número ya registrado", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "El número $customerPhone ya pertenece a ${conflictCustomer!!.fullName} (${conflictCustomer!!.loyaltyPoints} pts).\n\n" +
+                    "¿Querés crear el nuevo cliente y quitarle el teléfono al anterior (conservará sus puntos y se le pedirá un nuevo número en su próximo corte), o preferís volver a escribir el número?"
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val target = conflictCustomer ?: return@Button
+                        conflictCustomer = null
+                        submitting = true
+                        coroutineScope.launch {
+                            repository.clearCustomerPhoneLocally(target.id)
+                            val barberId = sessionManager.getUserId()
+                            val barberName = sessionManager.getFullName()
+                            val serviceToSave = selectedService ?: ServiceEntity(
+                                id = 1,
+                                name = "Corte Clásico",
+                                description = null,
+                                durationMinutes = 35,
+                                price = 8000.0,
+                                isActive = true
+                            )
+                            repository.createServiceRecord(
+                                service = serviceToSave,
+                                barberId = if (barberId > 0) barberId else 1,
+                                barberName = if (barberName.isNotEmpty()) barberName else "Barbero",
+                                customerId = selectedCustomer?.id,
+                                customerName = selectedCustomer?.name ?: customerQuery.ifBlank { null },
+                                customerPhone = customerPhone.ifBlank { null },
+                                collectedBy = "barber",
+                                paymentMethod = paymentMethod,
+                                notes = notes.ifBlank { null },
+                                localReceiptPath = selectedReceiptFile?.absolutePath,
+                                reassignPhone = true
+                            )
+                            submitting = false
+                            onNavigateBack()
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Amber500)
+                ) {
+                    Text("Crear nuevo y quitar al anterior", color = Slate950, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { conflictCustomer = null }) {
+                    Text("Volver a escribir", color = Slate300)
+                }
+            }
+        )
     }
 }

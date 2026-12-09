@@ -8,6 +8,7 @@ from backend.app.models import ServiceRecord, Service, User, Customer, Product, 
 from backend.app.schemas import ServiceRecordCreate, ServiceRecordUpdate, ServiceRecordOut
 from backend.app.auth import require_barber_or_admin, require_admin, get_current_user
 from backend.app.utils import phones_match
+from backend.app.routers.customers import resolve_customer_for_transaction
 from backend.app.routers.media import optimize_image
 
 router = APIRouter(prefix="/api/service-records", tags=["Registro de Cortes (Core CRM)"])
@@ -73,34 +74,16 @@ def record_service_cut(
             pass  # Suppress JSON parsing errors if misconfigured
 
     # Customer handling
-    customer_id = record_in.customer_id
-    if not customer_id and (record_in.customer_phone or record_in.customer_dni):
-        # Look up existing customer by normalized phone or dni
-        all_customers = db.query(Customer).all()
-        existing_c = None
-        for c in all_customers:
-            if record_in.customer_phone and phones_match(c.phone, record_in.customer_phone):
-                existing_c = c
-                break
-            if record_in.customer_dni and c.dni and record_in.customer_dni.strip() == c.dni.strip():
-                existing_c = c
-                break
-
-        if existing_c:
-            customer_id = existing_c.id
-            if record_in.customer_name and (not existing_c.full_name or existing_c.full_name == "Cliente"):
-                existing_c.full_name = record_in.customer_name.strip()
-        else:
-            # Create new customer
-            new_c = Customer(
-                full_name=record_in.customer_name.strip() if record_in.customer_name else "Cliente",
-                phone=record_in.customer_phone.strip() if record_in.customer_phone else "S/T",
-                dni=record_in.customer_dni.strip() if record_in.customer_dni else None,
-                loyalty_points=0
-            )
-            db.add(new_c)
-            db.flush()
-            customer_id = new_c.id
+    resolved_cust = resolve_customer_for_transaction(
+        db=db,
+        customer_id=record_in.customer_id,
+        customer_name=record_in.customer_name,
+        customer_phone=record_in.customer_phone,
+        customer_dni=record_in.customer_dni,
+        reassign_phone=bool(record_in.reassign_phone),
+        require_phone_if_missing=True,
+    )
+    customer_id = resolved_cust.id if resolved_cust else None
 
     # Check Free Cut Redemption vs Normal Payment
     is_free_cut = bool(record_in.redeem_free_cut)
@@ -287,27 +270,15 @@ def update_service_record(
     is_loyalty_enabled = (loyalty_setting.value.lower() == "true") if loyalty_setting else True
 
     # 1. Customer lookup or creation if name/phone provided
-    new_customer_id = record_in.customer_id
-    if record_in.customer_phone or record_in.customer_name:
-        all_customers = db.query(Customer).all()
-        existing_c = None
-        for c in all_customers:
-            if record_in.customer_phone and phones_match(c.phone, record_in.customer_phone):
-                existing_c = c
-                break
-        if existing_c:
-            new_customer_id = existing_c.id
-            if record_in.customer_name and (not existing_c.full_name or existing_c.full_name == "Cliente"):
-                existing_c.full_name = record_in.customer_name.strip()
-        elif record_in.customer_name or record_in.customer_phone:
-            new_c = Customer(
-                full_name=record_in.customer_name.strip() if record_in.customer_name else "Cliente",
-                phone=record_in.customer_phone.strip() if record_in.customer_phone else "S/T",
-                loyalty_points=0
-            )
-            db.add(new_c)
-            db.flush()
-            new_customer_id = new_c.id
+    resolved_cust = resolve_customer_for_transaction(
+        db=db,
+        customer_id=record_in.customer_id,
+        customer_name=record_in.customer_name,
+        customer_phone=record_in.customer_phone,
+        reassign_phone=bool(record_in.reassign_phone),
+        require_phone_if_missing=False,
+    )
+    new_customer_id = resolved_cust.id if resolved_cust else record_in.customer_id
 
     # 2. Manage points change on customer update
     old_customer_id = record.customer_id

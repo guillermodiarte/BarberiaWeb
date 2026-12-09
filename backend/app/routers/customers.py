@@ -11,6 +11,117 @@ from backend.app.utils import matches_customer_search, phones_match, normalize_p
 
 router = APIRouter(prefix="/api/customers", tags=["Clientes y Fidelización"])
 
+
+def handle_phone_uniqueness(
+    db: Session,
+    phone_str: Optional[str],
+    exclude_customer_id: Optional[int] = None,
+    reassign_phone: bool = False,
+) -> None:
+    """Checks if phone_str already belongs to another customer.
+    If reassign_phone is False, raises HTTP 409 with conflict details.
+    If reassign_phone is True, clears the previous customer's phone to 'S/T' without deleting them.
+    """
+    clean = (phone_str or "").strip()
+    if not clean or clean.upper() == "S/T":
+        return
+
+    query = db.query(Customer)
+    if exclude_customer_id is not None:
+        query = query.filter(Customer.id != exclude_customer_id)
+
+    for existing in query.all():
+        if phones_match(existing.phone, clean):
+            if reassign_phone:
+                existing.phone = "S/T"
+            else:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail={
+                        "code": "PHONE_ALREADY_EXISTS",
+                        "message": f"Ya existe un cliente registrado con este número de teléfono: '{existing.full_name}' ({existing.phone})",
+                        "existing_customer": {
+                            "id": existing.id,
+                            "full_name": existing.full_name,
+                            "phone": existing.phone,
+                            "loyalty_points": existing.loyalty_points,
+                        },
+                    },
+                )
+
+
+def resolve_customer_for_transaction(
+    db: Session,
+    customer_id: Optional[int] = None,
+    customer_name: Optional[str] = None,
+    customer_phone: Optional[str] = None,
+    customer_dni: Optional[str] = None,
+    reassign_phone: bool = False,
+    require_phone_if_missing: bool = False,
+) -> Optional[Customer]:
+    """Resolves an existing customer by ID (updating missing phone if needed) or creates a new one,
+    raising HTTP 409 if the entered phone already belongs to another customer and reassign_phone is False.
+    """
+    phone_clean = (customer_phone or "").strip()
+    name_clean = (customer_name or "").strip()
+    dni_clean = (customer_dni or "").strip()
+
+    if customer_id:
+        cust = db.query(Customer).filter(Customer.id == customer_id).first()
+        if not cust:
+            return None
+        has_no_phone = not cust.phone or cust.phone.strip().upper() == "S/T"
+        if has_no_phone:
+            if phone_clean and phone_clean.upper() != "S/T":
+                handle_phone_uniqueness(db, phone_clean, exclude_customer_id=cust.id, reassign_phone=reassign_phone)
+                cust.phone = phone_clean
+            elif require_phone_if_missing:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Este cliente no tiene número de teléfono registrado. Ingresá su nuevo número para continuar.",
+                )
+        return cust
+
+    if phone_clean and phone_clean.upper() != "S/T":
+        handle_phone_uniqueness(db, phone_clean, reassign_phone=reassign_phone)
+        new_c = Customer(
+            full_name=name_clean or "Cliente",
+            phone=phone_clean,
+            dni=dni_clean or None,
+            loyalty_points=0,
+        )
+        db.add(new_c)
+        db.flush()
+        return new_c
+
+    if dni_clean:
+        existing_dni = db.query(Customer).filter(Customer.dni == dni_clean).first()
+        if existing_dni:
+            if name_clean and (not existing_dni.full_name or existing_dni.full_name == "Cliente"):
+                existing_dni.full_name = name_clean
+            return existing_dni
+        new_c = Customer(
+            full_name=name_clean or "Cliente",
+            phone="S/T",
+            dni=dni_clean,
+            loyalty_points=0,
+        )
+        db.add(new_c)
+        db.flush()
+        return new_c
+
+    if name_clean:
+        new_c = Customer(
+            full_name=name_clean,
+            phone="S/T",
+            loyalty_points=0,
+        )
+        db.add(new_c)
+        db.flush()
+        return new_c
+
+    return None
+
 @router.get("", response_model=List[CustomerOut])
 def list_customers(
     search: Optional[str] = Query(None, description="Buscar por nombre, teléfono o DNI (inteligente con acentos y formatos)"),
@@ -91,13 +202,7 @@ def create_customer(
     current_user: User = Depends(require_barber_or_admin)
 ):
     # Check phone uniqueness using intelligent normalization (e.g. 3513146924 vs +5493513146924)
-    all_custs = db.query(Customer).all()
-    for existing in all_custs:
-        if phones_match(existing.phone, cust_in.phone):
-            raise HTTPException(
-                status_code=400,
-                detail=f"Ya existe un cliente con este número de teléfono: '{existing.full_name}' ({existing.phone})"
-            )
+    handle_phone_uniqueness(db, cust_in.phone, reassign_phone=bool(cust_in.reassign_phone))
 
     customer = Customer(
         full_name=cust_in.full_name.strip(),
@@ -124,13 +229,12 @@ def update_customer(
         raise HTTPException(status_code=404, detail="Cliente no encontrado")
 
     if cust_in.phone and cust_in.phone.strip() != customer.phone:
-        all_custs = db.query(Customer).filter(Customer.id != customer_id).all()
-        for existing in all_custs:
-            if phones_match(existing.phone, cust_in.phone):
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Ya existe otro cliente con este número de teléfono: '{existing.full_name}' ({existing.phone})"
-                )
+        handle_phone_uniqueness(
+            db,
+            cust_in.phone,
+            exclude_customer_id=customer_id,
+            reassign_phone=bool(cust_in.reassign_phone),
+        )
 
     if cust_in.full_name is not None:
         customer.full_name = cust_in.full_name.strip()

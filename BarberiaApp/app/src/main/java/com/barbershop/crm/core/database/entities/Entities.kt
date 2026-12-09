@@ -31,6 +31,7 @@ data class ServiceRecordEntity(
     val isSettled: Boolean = false,
     val barberEarnings: Double = 0.0,
     val shopEarnings: Double = 0.0,
+    val reassignPhone: Boolean = false,
     val syncStatus: SyncStatus = SyncStatus.SYNCED
 )
 

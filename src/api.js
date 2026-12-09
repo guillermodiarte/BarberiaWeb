@@ -57,8 +57,15 @@ export async function apiRequest(endpoint, options = {}) {
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
-    const errorMsg = data?.detail || data?.message || `Error ${response.status}: ${response.statusText}`;
-    throw new Error(errorMsg);
+    const detail = data?.detail;
+    const errorMsg = typeof detail === 'string'
+      ? detail
+      : (detail?.message || data?.message || `Error ${response.status}: ${response.statusText}`);
+    const err = new Error(errorMsg);
+    err.status = response.status;
+    err.detail = detail;
+    err.data = data;
+    throw err;
   }
 
   return data;
