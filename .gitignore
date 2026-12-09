@@ -42,5 +42,7 @@ BarberiaApp/*.iml
 BarberiaApp/*/*.iml
 *.apk
 *.aab
+*.jks
+*.keystore
 .gradle/
 build/
