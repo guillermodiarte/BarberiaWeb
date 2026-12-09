@@ -111,8 +111,6 @@ class ServiceRecord(Base):
     shop_earnings = Column(Float, default=0.0, nullable=False)  # ARS
 
     loyalty_points_awarded = Column(Integer, default=0, nullable=False)
-    used_points_discount = Column(Boolean, default=False, nullable=False)
-    points_redeemed = Column(Integer, default=0, nullable=False)
     notes = Column(Text, nullable=True)
     receipt_url = Column(String(500), nullable=True)
     
