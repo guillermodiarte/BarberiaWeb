@@ -87,8 +87,12 @@ def update_barber(
     barber = db.query(User).filter(User.id == barber_id).first()
     if not barber:
         raise HTTPException(status_code=404, detail="Barbero no encontrado")
+    if barber.role == "superadmin" and admin.role != "superadmin":
+        raise HTTPException(status_code=403, detail="Solo el SuperAdmin puede ver o editar su propia cuenta")
 
     update_data = barber_in.model_dump(exclude_unset=True)
+    if barber.role == "superadmin":
+        update_data.pop("role", None)
     if "password" in update_data and update_data["password"]:
         barber.hashed_password = get_password_hash(update_data.pop("password"))
     if "email" in update_data and update_data["email"]:
@@ -110,6 +114,8 @@ def toggle_or_delete_barber(
     barber = db.query(User).filter(User.id == barber_id).first()
     if not barber:
         raise HTTPException(status_code=404, detail="Barbero no encontrado")
+    if barber.role == "superadmin":
+        raise HTTPException(status_code=403, detail="No se puede suspender la cuenta del SuperAdmin")
     if barber.id == admin.id:
         raise HTTPException(status_code=400, detail="No puedes desactivar tu propia cuenta de administrador")
 

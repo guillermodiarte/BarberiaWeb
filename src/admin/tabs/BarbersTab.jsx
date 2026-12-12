@@ -116,13 +116,14 @@ export const BarbersTab = () => {
     setModalError('');
 
     try {
+      const isEditingSuperAdmin = editingBarber?.role === 'superadmin';
       const payload = {
         full_name: fullName,
         email,
         phone: phone || null,
-        role: role,
-        payment_scheme: role === 'barber' ? paymentScheme : 'commission',
-        commission_percentage: role === 'barber' ? parseFloat(commissionPercentage) : 100,
+        role: isEditingSuperAdmin ? 'superadmin' : role,
+        payment_scheme: role === 'barber' && !isEditingSuperAdmin ? paymentScheme : 'commission',
+        commission_percentage: role === 'barber' && !isEditingSuperAdmin ? parseFloat(commissionPercentage) : 100,
         fixed_rent_amount: parseFloat(fixedRentAmount) || 0,
         fixed_rent_period: fixedRentPeriod,
         payout_frequency: payoutFrequency,
@@ -462,18 +463,20 @@ export const BarbersTab = () => {
           </div>
 
           {/* Rol y Frecuencia de Liquidación */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block font-bold text-slate-300 mb-1">Rol de Usuario *</label>
-              <select
-                value={role}
-                onChange={(e) => setRole(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white"
-              >
-                <option value="barber">Barbero</option>
-                <option value="admin">Administrador</option>
-              </select>
-            </div>
+          <div className={`grid gap-3 ${editingBarber?.role === 'superadmin' ? 'grid-cols-1' : 'grid-cols-2'}`}>
+            {editingBarber?.role !== 'superadmin' && (
+              <div>
+                <label className="block font-bold text-slate-300 mb-1">Rol de Usuario *</label>
+                <select
+                  value={role}
+                  onChange={(e) => setRole(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white"
+                >
+                  <option value="barber">Barbero</option>
+                  <option value="admin">Administrador</option>
+                </select>
+              </div>
+            )}
             <div>
               <label className="block font-bold text-slate-300 mb-1">Liquidación (Cierre de Caja) *</label>
               <select
