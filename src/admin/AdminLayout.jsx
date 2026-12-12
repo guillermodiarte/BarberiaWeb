@@ -23,7 +23,7 @@ import { GalleryTab } from './tabs/GalleryTab';
 
 export const AdminLayout = () => {
   const { user, isAuthenticated, loading, logout, isAdmin, isSuperAdmin } = useAuth();
-  const { barbershopName, logoUrl, currentTheme } = useTheme();
+  const { barbershopName, logoUrl, currentTheme, onlineBookingEnabled } = useTheme();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigate = useNavigate();
@@ -64,7 +64,11 @@ export const AdminLayout = () => {
     { id: 'configuracion', label: 'Configuración', icon: Settings, adminOnly: true },
   ];
 
-  const filteredNavItems = navItems.filter(item => !item.adminOnly || isAdmin);
+  const filteredNavItems = navItems.filter(item => {
+    if (item.adminOnly && !isAdmin) return false;
+    if (item.id === 'turnos' && !onlineBookingEnabled) return false;
+    return true;
+  });
 
   return (
     <div className="min-h-screen bg-slate-950 flex text-slate-100 font-sans">
