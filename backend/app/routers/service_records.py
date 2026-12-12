@@ -386,7 +386,7 @@ def delete_service_record(
     record = db.query(ServiceRecord).filter(ServiceRecord.id == record_id).first()
     if not record:
         raise HTTPException(status_code=404, detail="Registro de corte no encontrado")
-    if record.is_settled:
+    if record.is_settled and admin.role != "superadmin":
         raise HTTPException(status_code=400, detail="No se puede eliminar un registro ya liquidado en un cierre de caja")
 
     # Revert loyalty points awarded to customer if any

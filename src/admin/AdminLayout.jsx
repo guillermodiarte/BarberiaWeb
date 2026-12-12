@@ -52,7 +52,6 @@ export const AdminLayout = () => {
 
   const navItems = [
     { id: 'dashboard', label: 'Resumen General', icon: LayoutDashboard, adminOnly: false },
-    { id: 'finanzas', label: 'Finanzas', icon: TrendingUp, adminOnly: true },
     { id: 'cortes', label: 'Registrar Cortes (CRM)', icon: Scissors, adminOnly: false },
     { id: 'caja', label: 'Control de Caja', icon: Wallet, adminOnly: true },
     { id: 'servicios', label: 'Servicios & Combos', icon: Scissors, adminOnly: true },
@@ -63,6 +62,7 @@ export const AdminLayout = () => {
     { id: 'fidelizacion', label: 'Clientes', icon: Award, adminOnly: false },
     { id: 'turnos', label: 'Reservas & Turnos', icon: Calendar, adminOnly: false },
     { id: 'galeria', label: 'Galería & Medios', icon: ImageIcon, adminOnly: true },
+    { id: 'finanzas', label: 'Finanzas', icon: TrendingUp, adminOnly: true },
     { id: 'configuracion', label: 'Configuración', icon: Settings, adminOnly: true },
   ];
 
