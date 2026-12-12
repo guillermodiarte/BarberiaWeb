@@ -4,12 +4,13 @@ import {
   CreditCard, Calendar, Store, Phone, MapPin, Hash, Sparkles,
   ExternalLink, Navigation, HelpCircle, ShieldCheck, Palette,
   Image as ImageIcon, Check, RefreshCw, Sliders, Plus, Trash2, ArrowUp, ArrowDown, UploadCloud, Eye, Globe,
-  Pencil, Gift, Smartphone, QrCode, Copy
+  Pencil, Gift, Smartphone, QrCode, Copy, Database
 } from 'lucide-react';
 import { api } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { Modal, ConfirmDialog } from '../../components/common/Modal';
+import BackupsSection from '../components/BackupsSection';
 
 export const SettingsTab = () => {
   const { user, isSuperAdmin } = useAuth();
@@ -403,6 +404,7 @@ export const SettingsTab = () => {
     { id: 'payments', label: 'Cobros y Finanzas', icon: CreditCard },
     { id: 'booking', label: 'Reservas y Turnos', icon: Calendar },
     { id: 'mobile_app', label: '📱 App Móvil & Barberos', icon: Smartphone },
+    { id: 'backups', label: '💾 Backups & Restauración', icon: Database },
   ];
 
   return (
@@ -2158,6 +2160,8 @@ export const SettingsTab = () => {
         isDanger={true}
         confirmText="Sí, Eliminar"
       />
+
+      {activeSubTab === 'backups' && <BackupsSection />}
     </div>
   );
 };

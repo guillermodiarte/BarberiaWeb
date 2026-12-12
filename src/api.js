@@ -253,5 +253,59 @@ export const api = {
 
   // Stats
   getDashboardStats: () => apiRequest('/stats/dashboard'),
+
+  // Backups & Restauración
+  getBackups: () => apiRequest('/backups'),
+  createDbBackup: () => apiRequest('/backups/db', { method: 'POST' }),
+  downloadDbBackup: async (filename = '') => {
+    const token = getStoredToken();
+    const urlPath = filename
+      ? `/api/backups/db/download?filename=${encodeURIComponent(filename)}`
+      : '/api/backups/db/download';
+    const resp = await fetch(urlPath, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {}
+    });
+    if (!resp.ok) throw new Error('No se pudo descargar el backup de la base de datos');
+    const blob = await resp.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename || `barbershop_db_${new Date().toISOString().slice(0, 10)}.db`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+  },
+  restoreDbBackup: (file) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return apiRequest('/backups/db/restore', { method: 'POST', body: fd });
+  },
+  createMediaBackup: () => apiRequest('/backups/media', { method: 'POST' }),
+  downloadMediaBackup: async (filename = '') => {
+    const token = getStoredToken();
+    const urlPath = filename
+      ? `/api/backups/media/download?filename=${encodeURIComponent(filename)}`
+      : '/api/backups/media/download';
+    const resp = await fetch(urlPath, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {}
+    });
+    if (!resp.ok) throw new Error('No se pudo descargar el backup de galería');
+    const blob = await resp.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename || `barbershop_galeria_${new Date().toISOString().slice(0, 10)}.zip`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.URL.revokeObjectURL(url);
+  },
+  restoreMediaBackup: (file) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return apiRequest('/backups/media/restore', { method: 'POST', body: fd });
+  },
+  deleteBackup: (kind, filename) => apiRequest(`/backups/${kind}/${encodeURIComponent(filename)}`, { method: 'DELETE' }),
 };
 

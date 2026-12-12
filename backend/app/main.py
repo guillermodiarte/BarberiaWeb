@@ -14,10 +14,11 @@ from sqlalchemy import inspect as sa_inspect, text
 from backend.app.routers import (
     auth, services, barbers, service_records, inventory,
     product_sales, expenses, cash_closing, customers,
-    rewards, bookings, settings, stats, media
+    rewards, bookings, settings, stats, media, backups
 )
 from backend.app.routers.settings import ensure_default_settings
 from backend.app.routers.cash_closing import run_auto_liquidations
+from backend.app.routers.backups import run_auto_db_backup
 
 # Create DB schema tables
 Base.metadata.create_all(bind=engine)
@@ -104,6 +105,7 @@ app.include_router(bookings.router)
 app.include_router(settings.router)
 app.include_router(stats.router)
 app.include_router(media.router)
+app.include_router(backups.router)
 
 
 async def _auto_liquidation_scheduler():
@@ -111,6 +113,7 @@ async def _auto_liquidation_scheduler():
         try:
             with SessionLocal() as db:
                 run_auto_liquidations(db)
+                run_auto_db_backup(db)
         except Exception as exc:
             print(f"[AutoLiquidation Warning]: {exc}")
         await asyncio.sleep(60)
