@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Users, Plus, Edit, ShieldCheck, ShieldAlert, Phone, Mail, CheckCircle, Ban, Trash2 } from 'lucide-react';
+import { Users, Plus, Edit, ShieldCheck, ShieldAlert, Phone, Mail, CheckCircle, Ban, Trash2, Eye, EyeOff } from 'lucide-react';
 import { api } from '../../api';
 import { Modal, ConfirmDialog } from '../../components/common/Modal';
 import { useAuth } from '../../context/AuthContext';
@@ -25,6 +25,7 @@ export const BarbersTab = () => {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [role, setRole] = useState('barber'); // 'barber' | 'admin'
   const [paymentScheme, setPaymentScheme] = useState('commission'); // 'commission' | 'fixed_rent'
   const [commissionPercentage, setCommissionPercentage] = useState(50);
@@ -416,13 +417,23 @@ export const BarbersTab = () => {
             <label className="block font-bold text-slate-300 mb-1">
               Contraseña {editingBarber ? '(dejar en blanco para no cambiar)' : '*'}
             </label>
-            <input
-              type="password"
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white"
-            />
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 pr-11 text-white"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1"
+                title={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
 
           {/* Rol y Frecuencia de Liquidación */}
