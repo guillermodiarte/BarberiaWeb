@@ -46,3 +46,6 @@ BarberiaApp/*/*.iml
 *.keystore
 .gradle/
 build/
+
+
+PLAY_STORE_GUIDE.md
