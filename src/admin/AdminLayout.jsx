@@ -3,7 +3,7 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { 
   Scissors, LayoutDashboard, Wallet, Calendar, Users, 
   Package, ShoppingBag, Receipt, Award, ExternalLink, LogOut, Menu, X, ShieldCheck, Settings,
-  Image as ImageIcon
+  Image as ImageIcon, TrendingUp
 } from 'lucide-react';
 import { CONFIG } from '../config';
 import { useAuth } from '../context/AuthContext';
@@ -20,6 +20,7 @@ import { LoyaltyTab } from './tabs/LoyaltyTab';
 import { BookingsTab } from './tabs/BookingsTab';
 import { SettingsTab } from './tabs/SettingsTab';
 import { GalleryTab } from './tabs/GalleryTab';
+import { FinancesTab } from './tabs/FinancesTab';
 
 export const AdminLayout = () => {
   const { user, isAuthenticated, loading, logout, isAdmin, isSuperAdmin } = useAuth();
@@ -51,6 +52,7 @@ export const AdminLayout = () => {
 
   const navItems = [
     { id: 'dashboard', label: 'Resumen General', icon: LayoutDashboard, adminOnly: false },
+    { id: 'finanzas', label: 'Finanzas', icon: TrendingUp, adminOnly: true },
     { id: 'cortes', label: 'Registrar Cortes (CRM)', icon: Scissors, adminOnly: false },
     { id: 'caja', label: 'Control de Caja', icon: Wallet, adminOnly: true },
     { id: 'servicios', label: 'Servicios & Combos', icon: Scissors, adminOnly: true },
@@ -239,6 +241,7 @@ export const AdminLayout = () => {
         {/* Tab View Container */}
         <main className="flex-1 p-4 md:p-6 w-full min-w-0 overflow-x-hidden">
           {activeTab === 'dashboard' && <DashboardTab setActiveTab={setActiveTab} user={user} />}
+          {activeTab === 'finanzas' && isAdmin && <FinancesTab user={user} />}
           {activeTab === 'cortes' && <CutsTab user={user} />}
           {activeTab === 'caja' && isAdmin && <CashClosingTab user={user} />}
           {activeTab === 'servicios' && isAdmin && <ServicesTab />}
