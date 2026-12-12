@@ -121,8 +121,8 @@ export const BarbersTab = () => {
         email,
         phone: phone || null,
         role: role,
-        payment_scheme: paymentScheme,
-        commission_percentage: parseFloat(commissionPercentage),
+        payment_scheme: role === 'barber' ? paymentScheme : 'commission',
+        commission_percentage: role === 'barber' ? parseFloat(commissionPercentage) : 100,
         fixed_rent_amount: parseFloat(fixedRentAmount) || 0,
         fixed_rent_period: fixedRentPeriod,
         payout_frequency: payoutFrequency,
@@ -242,18 +242,24 @@ export const BarbersTab = () => {
                 </div>
                 <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-800/60">
                   <div className="space-y-0.5">
-                    <div className="flex items-center gap-1.5">
-                      <span className={`inline-block px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider ${
-                        b.payment_scheme === 'commission'
-                          ? 'bg-amber-500/10 text-amber-300 border border-amber-500/30'
-                          : 'bg-cyan-500/10 text-cyan-300 border border-cyan-500/30'
-                      }`}>
-                        {b.payment_scheme === 'commission' ? 'Comisión' : 'Alquiler'}
+                    {b.role === 'barber' ? (
+                      <div className="flex items-center gap-1.5">
+                        <span className={`inline-block px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider ${
+                          b.payment_scheme === 'commission'
+                            ? 'bg-amber-500/10 text-amber-300 border border-amber-500/30'
+                            : 'bg-cyan-500/10 text-cyan-300 border border-cyan-500/30'
+                        }`}>
+                          {b.payment_scheme === 'commission' ? 'Comisión' : 'Alquiler'}
+                        </span>
+                        <strong className={b.payment_scheme === 'commission' ? 'text-amber-400 text-xs' : 'text-cyan-400 text-xs'}>
+                          {b.payment_scheme === 'commission' ? `${b.commission_percentage}%` : `$${b.fixed_rent_amount?.toLocaleString('es-AR')}`}
+                        </strong>
+                      </div>
+                    ) : (
+                      <span className="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-purple-500/15 text-purple-300 border border-purple-500/30">
+                        100% Casa / Admin
                       </span>
-                      <strong className={b.payment_scheme === 'commission' ? 'text-amber-400 text-xs' : 'text-cyan-400 text-xs'}>
-                        {b.payment_scheme === 'commission' ? `${b.commission_percentage}%` : `$${b.fixed_rent_amount?.toLocaleString('es-AR')}`}
-                      </strong>
-                    </div>
+                    )}
                     <span className="text-[10px] text-slate-400 block">
                       Pago: <span className="text-white font-medium">{FREQUENCY_LABELS[b.payout_frequency] || 'Diario / Turno'}</span>
                     </span>
@@ -311,18 +317,24 @@ export const BarbersTab = () => {
                   <span className="text-[10px] text-slate-500 font-mono block">{b.phone || 'Sin teléfono'}</span>
                 </div>
                 <div className="space-y-0.5">
-                  <div className="flex items-center gap-1.5">
-                    <span className={`inline-block px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider ${
-                      b.payment_scheme === 'commission'
-                        ? 'bg-amber-500/10 text-amber-300 border border-amber-500/30'
-                        : 'bg-cyan-500/10 text-cyan-300 border border-cyan-500/30'
-                    }`}>
-                      {b.payment_scheme === 'commission' ? 'Comisión' : 'Alquiler'}
+                  {b.role === 'barber' ? (
+                    <div className="flex items-center gap-1.5">
+                      <span className={`inline-block px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider ${
+                        b.payment_scheme === 'commission'
+                          ? 'bg-amber-500/10 text-amber-300 border border-amber-500/30'
+                          : 'bg-cyan-500/10 text-cyan-300 border border-cyan-500/30'
+                      }`}>
+                        {b.payment_scheme === 'commission' ? 'Comisión' : 'Alquiler'}
+                      </span>
+                      <strong className={b.payment_scheme === 'commission' ? 'text-amber-400 text-xs' : 'text-cyan-400 text-xs'}>
+                        {b.payment_scheme === 'commission' ? `${b.commission_percentage}%` : `$${b.fixed_rent_amount?.toLocaleString('es-AR')} (${b.fixed_rent_period})`}
+                      </strong>
+                    </div>
+                  ) : (
+                    <span className="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-purple-500/15 text-purple-300 border border-purple-500/30">
+                      100% Casa / Admin
                     </span>
-                    <strong className={b.payment_scheme === 'commission' ? 'text-amber-400 text-xs' : 'text-cyan-400 text-xs'}>
-                      {b.payment_scheme === 'commission' ? `${b.commission_percentage}%` : `$${b.fixed_rent_amount?.toLocaleString('es-AR')} (${b.fixed_rent_period})`}
-                    </strong>
-                  </div>
+                  )}
                   <span className="text-[10px] text-slate-400 block">
                     Cierre: <span className="text-slate-200 font-semibold">{FREQUENCY_LABELS[b.payout_frequency] || 'Diario / Turno'}</span>
                   </span>
@@ -483,9 +495,8 @@ export const BarbersTab = () => {
             </div>
           </div>
 
-          {/* Día o fecha de liquidación automática (solo para barberos) */}
-          {role === 'barber' && (
-            <div className="p-3.5 bg-slate-950/80 border border-slate-800 rounded-xl space-y-2">
+          {/* Día o fecha de liquidación automática */}
+          <div className="p-3.5 bg-slate-950/80 border border-slate-800 rounded-xl space-y-2">
               {payoutFrequency === 'daily' && (
                 <p className="text-[11px] text-slate-400">
                   ⏰ <strong className="text-slate-200">Liquidación automática diaria:</strong> si no se cerró manualmente, al cambiar de día a las <strong className="text-amber-400">00:00 hs</strong> se liquidará de forma automática.
@@ -551,8 +562,7 @@ export const BarbersTab = () => {
                   </select>
                 </div>
               )}
-            </div>
-          )}
+          </div>
 
           {/* Scheme selector (solo para barberos) */}
           {role === 'barber' && (

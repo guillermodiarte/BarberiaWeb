@@ -494,7 +494,7 @@ def get_last_overdue_cutoff_date(barber: User, today: Optional[date] = None) -> 
 def run_auto_liquidations(db: Session) -> int:
     """Liquida automáticamente registros sin cerrar de períodos ya vencidos para cada barbero."""
     today = date.today()
-    barbers = db.query(User).filter(User.role == "barber", User.is_active == True).all()
+    barbers = db.query(User).filter(User.role.in_(["barber", "admin"]), User.is_active == True).all()
     if not barbers:
         return 0
 
