@@ -464,7 +464,8 @@ export const BarbersTab = () => {
             </div>
           </div>
 
-          {/* Scheme selector */}
+          {/* Scheme selector (solo para barberos) */}
+          {role === 'barber' && (
           <div className="p-4 bg-slate-950 rounded-2xl border border-slate-800 space-y-3">
             <span className="block font-bold text-amber-400 uppercase tracking-wider text-[11px]">
               Esquema de Liquidación y Cobro
@@ -546,6 +547,7 @@ export const BarbersTab = () => {
               </div>
             )}
           </div>
+          )}
 
           <div className="flex justify-end space-x-2 pt-2">
             <button
