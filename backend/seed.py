@@ -59,23 +59,15 @@ def seed():
                 role="superadmin",
                 is_active=True,
                 payment_scheme="commission",
-                commission_percentage=50.0
+                commission_percentage=100.0
             )
             db.add(superadmin_user)
-        else:
-            superadmin_user.role = "superadmin"
-            superadmin_user.hashed_password = get_password_hash("Gad33224122")
-            superadmin_user.is_active = True
-        db.commit()
-
-        # Check if already seeded
-        admin_user = db.query(User).filter(User.email == admin_email).first()
-        if admin_user:
-            # Update password if changed in .env
-            admin_user.full_name = admin_name
-            admin_user.hashed_password = get_password_hash(admin_pass)
             db.commit()
-            print("Base de datos ya inicializada previamente. Credenciales de admin actualizadas según .env.")
+
+        # Check if already seeded (si ya existe un admin o usuarios sembrados, NO sobrescribir cambios hechos desde el panel)
+        existing_admin = db.query(User).filter(User.role == "admin").first()
+        if existing_admin:
+            print("Base de datos ya inicializada previamente. Se respetan los cambios guardados en la DB.")
             return
 
         print("--- Sembrando usuarios ---")
@@ -87,7 +79,7 @@ def seed():
             role="admin",
             is_active=True,
             payment_scheme="commission",
-            commission_percentage=50.0
+            commission_percentage=100.0
         )
         db.add(admin)
 
