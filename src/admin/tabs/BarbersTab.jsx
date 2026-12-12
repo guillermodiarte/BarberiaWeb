@@ -32,6 +32,8 @@ export const BarbersTab = () => {
   const [fixedRentAmount, setFixedRentAmount] = useState(120000);
   const [fixedRentPeriod, setFixedRentPeriod] = useState('monthly');
   const [payoutFrequency, setPayoutFrequency] = useState('daily'); // 'daily' | 'weekly' | 'biweekly' | 'monthly'
+  const [payoutWeekday, setPayoutWeekday] = useState(6); // 6 = Domingo
+  const [payoutMonthDay, setPayoutMonthDay] = useState(0); // 0 = Fin de mes, 15 = Quincena
   const [modalError, setModalError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -70,6 +72,8 @@ export const BarbersTab = () => {
     setFixedRentAmount(120000);
     setFixedRentPeriod('monthly');
     setPayoutFrequency('daily');
+    setPayoutWeekday(6);
+    setPayoutMonthDay(0);
     setModalError('');
     setIsModalOpen(true);
   };
@@ -85,7 +89,14 @@ export const BarbersTab = () => {
     setCommissionPercentage(b.commission_percentage || 50);
     setFixedRentAmount(b.fixed_rent_amount || 0);
     setFixedRentPeriod(b.fixed_rent_period || 'monthly');
-    setPayoutFrequency(b.payout_frequency || 'daily');
+    const freq = b.payout_frequency || 'daily';
+    setPayoutFrequency(freq);
+    setPayoutWeekday(b.payout_weekday !== undefined && b.payout_weekday !== null ? b.payout_weekday : 6);
+    setPayoutMonthDay(
+      b.payout_month_day !== undefined && b.payout_month_day !== null
+        ? b.payout_month_day
+        : (freq === 'biweekly' ? 15 : 0)
+    );
     setModalError('');
     setIsModalOpen(true);
   };
@@ -114,7 +125,9 @@ export const BarbersTab = () => {
         commission_percentage: parseFloat(commissionPercentage),
         fixed_rent_amount: parseFloat(fixedRentAmount) || 0,
         fixed_rent_period: fixedRentPeriod,
-        payout_frequency: payoutFrequency
+        payout_frequency: payoutFrequency,
+        payout_weekday: parseInt(payoutWeekday, 10),
+        payout_month_day: parseInt(payoutMonthDay, 10)
       };
       if (password) {
         payload.password = password;
@@ -453,7 +466,13 @@ export const BarbersTab = () => {
               <label className="block font-bold text-slate-300 mb-1">Liquidación (Cierre de Caja) *</label>
               <select
                 value={payoutFrequency}
-                onChange={(e) => setPayoutFrequency(e.target.value)}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setPayoutFrequency(next);
+                  if (next === 'weekly') setPayoutWeekday(6);
+                  else if (next === 'biweekly') setPayoutMonthDay(15);
+                  else if (next === 'monthly') setPayoutMonthDay(0);
+                }}
                 className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white"
               >
                 <option value="daily">Por Día / Turno (Recomendado)</option>
@@ -463,6 +482,77 @@ export const BarbersTab = () => {
               </select>
             </div>
           </div>
+
+          {/* Día o fecha de liquidación automática (solo para barberos) */}
+          {role === 'barber' && (
+            <div className="p-3.5 bg-slate-950/80 border border-slate-800 rounded-xl space-y-2">
+              {payoutFrequency === 'daily' && (
+                <p className="text-[11px] text-slate-400">
+                  ⏰ <strong className="text-slate-200">Liquidación automática diaria:</strong> si no se cerró manualmente, al cambiar de día a las <strong className="text-amber-400">00:00 hs</strong> se liquidará de forma automática.
+                </p>
+              )}
+
+              {payoutFrequency === 'weekly' && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1">
+                    Día de Liquidación Automática (Semanal)
+                  </label>
+                  <select
+                    value={payoutWeekday}
+                    onChange={(e) => setPayoutWeekday(parseInt(e.target.value, 10))}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white text-xs"
+                  >
+                    <option value={0}>Lunes</option>
+                    <option value={1}>Martes</option>
+                    <option value={2}>Miércoles</option>
+                    <option value={3}>Jueves</option>
+                    <option value={4}>Viernes</option>
+                    <option value={5}>Sábado</option>
+                    <option value={6}>Domingo (Por defecto)</option>
+                  </select>
+                </div>
+              )}
+
+              {payoutFrequency === 'biweekly' && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1">
+                    Fecha de Cierre (Quincenal)
+                  </label>
+                  <select
+                    value={payoutMonthDay}
+                    onChange={(e) => setPayoutMonthDay(parseInt(e.target.value, 10))}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white text-xs"
+                  >
+                    <option value={15}>Día 15 (Por defecto)</option>
+                    <option value={0}>Fin de Mes (30 / 31)</option>
+                    {Array.from({ length: 28 }, (_, i) => i + 1)
+                      .filter((d) => d !== 15)
+                      .map((d) => (
+                        <option key={d} value={d}>Día {d} de cada mes</option>
+                      ))}
+                  </select>
+                </div>
+              )}
+
+              {payoutFrequency === 'monthly' && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1">
+                    Fecha de Cierre (Mensual)
+                  </label>
+                  <select
+                    value={payoutMonthDay}
+                    onChange={(e) => setPayoutMonthDay(parseInt(e.target.value, 10))}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white text-xs"
+                  >
+                    <option value={0}>Fin de Mes (28/29/30/31 - Por defecto)</option>
+                    {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+                      <option key={d} value={d}>Día {d} de cada mes</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Scheme selector (solo para barberos) */}
           {role === 'barber' && (

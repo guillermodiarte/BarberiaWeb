@@ -22,6 +22,8 @@ class User(Base):
     fixed_rent_amount = Column(Float, default=0.0, nullable=False)  # in ARS
     fixed_rent_period = Column(String(50), default="monthly", nullable=False)  # "weekly" | "monthly"
     payout_frequency = Column(String(50), default="daily", nullable=False)  # "daily" | "weekly" | "biweekly" | "monthly"
+    payout_weekday = Column(Integer, default=6, nullable=True)  # 0=Lunes .. 6=Domingo (default Domingo)
+    payout_month_day = Column(Integer, default=0, nullable=True)  # 0=Fin de mes, 1..31=día del mes
     
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 

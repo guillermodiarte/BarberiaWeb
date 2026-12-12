@@ -1,5 +1,6 @@
 import json
-from datetime import datetime, date
+import calendar
+from datetime import datetime, date, timedelta
 from typing import List, Optional, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
@@ -237,6 +238,9 @@ def get_barbers_status(
     today_start = datetime.combine(date.today(), datetime.min.time())
     today_end = datetime.combine(date.today(), datetime.max.time())
 
+    # Ejecutar liquidaciones automáticas vencidas antes de reportar el estado
+    run_auto_liquidations(db)
+
     # Get active barbers + admins
     users = db.query(User).filter(User.role.in_(["barber", "admin"]), User.is_active == True).all()
 
@@ -295,6 +299,8 @@ def get_barbers_status(
             "payment_scheme": u.payment_scheme,
             "commission_percentage": u.commission_percentage,
             "payout_frequency": getattr(u, "payout_frequency", "daily"),
+            "payout_weekday": getattr(u, "payout_weekday", 6),
+            "payout_month_day": getattr(u, "payout_month_day", 0),
             "unsettled_cuts_count": b_stat["cuts_count"],
             "unsettled_cuts_gross": b_stat["cuts_gross"],
             "unsettled_sales_count": b_stat["sales_count"],
@@ -425,4 +431,155 @@ def get_closing_detail(
     item.closed_by_name = c.closed_by.full_name if c.closed_by else "Admin"
     item.barber_name = c.barber.full_name if c.barber else None
     return item
+
+
+def _month_closing_date(year: int, month: int, target_day: int) -> date:
+    last_dom = calendar.monthrange(year, month)[1]
+    day_num = last_dom if (target_day <= 0 or target_day > last_dom) else target_day
+    return date(year, month, day_num)
+
+
+def get_last_overdue_cutoff_date(barber: User, today: Optional[date] = None) -> Optional[date]:
+    """Devuelve la fecha de corte más reciente que ya venció (estrictamente < today)
+    según la frecuencia y día/fecha configurados para el barbero.
+    """
+    today = today or date.today()
+    freq = (getattr(barber, "payout_frequency", None) or "daily").lower()
+
+    if freq == "daily":
+        return today - timedelta(days=1)
+
+    if freq == "weekly":
+        target_wd = getattr(barber, "payout_weekday", None)
+        if target_wd is None:
+            target_wd = 6  # Domingo por defecto
+        days_since = (today.weekday() - int(target_wd)) % 7
+        if days_since == 0:
+            days_since = 7  # Hoy es el día de cierre; recién vence a las 00:00 de mañana
+        return today - timedelta(days=days_since)
+
+    if freq == "monthly":
+        target_day = getattr(barber, "payout_month_day", None)
+        if target_day is None:
+            target_day = 0  # Fin de mes por defecto
+        this_m = _month_closing_date(today.year, today.month, int(target_day))
+        if this_m < today:
+            return this_m
+        prev_y, prev_m = (today.year - 1, 12) if today.month == 1 else (today.year, today.month - 1)
+        return _month_closing_date(prev_y, prev_m, int(target_day))
+
+    if freq == "biweekly":
+        target_day = getattr(barber, "payout_month_day", None)
+        if target_day is None:
+            target_day = 15  # Día 15 por defecto
+        target_day = int(target_day)
+        prev_y, prev_m = (today.year - 1, 12) if today.month == 1 else (today.year, today.month - 1)
+        candidates: List[date] = []
+        for y, m in [(prev_y, prev_m), (today.year, today.month)]:
+            last_dom = calendar.monthrange(y, m)[1]
+            if target_day <= 0:
+                candidates.append(date(y, m, min(15, last_dom)))
+                candidates.append(date(y, m, last_dom))
+            else:
+                d1 = min(target_day, last_dom)
+                candidates.append(date(y, m, d1))
+                d2 = last_dom if d1 <= 15 else max(1, d1 - 15)
+                candidates.append(date(y, m, d2))
+        past = [d for d in candidates if d < today]
+        return max(past) if past else None
+
+    return today - timedelta(days=1)
+
+
+def run_auto_liquidations(db: Session) -> int:
+    """Liquida automáticamente registros sin cerrar de períodos ya vencidos para cada barbero."""
+    today = date.today()
+    barbers = db.query(User).filter(User.role == "barber", User.is_active == True).all()
+    if not barbers:
+        return 0
+
+    admin_user = db.query(User).filter(User.role.in_(["superadmin", "admin"]), User.is_active == True).first()
+    freq_labels = {
+        "daily": "Diaria",
+        "weekly": "Semanal",
+        "biweekly": "Quincenal",
+        "monthly": "Mensual",
+    }
+    created_count = 0
+
+    for barber in barbers:
+        cutoff_date = get_last_overdue_cutoff_date(barber, today=today)
+        if not cutoff_date:
+            continue
+
+        cutoff_end_dt = datetime.combine(cutoff_date, datetime.max.time())
+        lookback_start = datetime(2020, 1, 1)
+
+        summary = compute_closing_summary(
+            db,
+            lookback_start,
+            cutoff_end_dt,
+            barber_id=barber.id,
+            only_unsettled=True,
+        )
+
+        if not summary["unsettled_service_ids"] and not summary["unsettled_sale_ids"]:
+            continue
+
+        freq = (barber.payout_frequency or "daily").lower()
+        details_payload = {
+            "closing_type": "barber_shift",
+            "auto_liquidated": True,
+            "barber_id": barber.id,
+            "barber_summaries": summary["barber_summaries"],
+            "services_count": summary["services_count"],
+            "sales_count": summary["sales_count"],
+            "total_cash_drawer": summary["total_cash_drawer"],
+            "total_digital_shop": summary["total_digital_shop"],
+            "total_digital_barber": summary["total_digital_barber"],
+        }
+
+        closing = CashClosing(
+            closed_by_id=admin_user.id if admin_user else barber.id,
+            closing_type="barber_shift",
+            barber_id=barber.id,
+            period_type=freq,
+            start_date=lookback_start,
+            end_date=cutoff_end_dt,
+            total_cash_drawer=summary["total_cash_drawer"],
+            total_digital_shop=summary["total_digital_shop"],
+            total_digital_barber=summary["total_digital_barber"],
+            total_gross_revenue=summary["total_gross_revenue"],
+            total_barber_payouts=summary["total_barber_payouts"],
+            total_fixed_expenses=summary["total_fixed_expenses"],
+            total_variable_expenses=summary["total_variable_expenses"],
+            net_admin_profit=summary["net_admin_profit"],
+            details_json=json.dumps(details_payload, ensure_ascii=False),
+            notes=f"Liquidación automática ({freq_labels.get(freq, freq)}) al {cutoff_date.strftime('%d/%m/%Y')}",
+        )
+        db.add(closing)
+        db.flush()
+
+        if summary["unsettled_service_ids"]:
+            db.query(ServiceRecord).filter(
+                ServiceRecord.id.in_(summary["unsettled_service_ids"])
+            ).update({
+                ServiceRecord.is_settled: True,
+                ServiceRecord.settlement_id: closing.id,
+            }, synchronize_session=False)
+
+        if summary["unsettled_sale_ids"]:
+            db.query(ProductSale).filter(
+                ProductSale.id.in_(summary["unsettled_sale_ids"])
+            ).update({
+                ProductSale.is_settled: True,
+                ProductSale.settlement_id: closing.id,
+            }, synchronize_session=False)
+
+        created_count += 1
+
+    if created_count > 0:
+        db.commit()
+
+    return created_count
 

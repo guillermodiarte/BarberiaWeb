@@ -1,4 +1,5 @@
 import os
+import asyncio
 from dotenv import load_dotenv
 
 # Load .env file
@@ -16,6 +17,7 @@ from backend.app.routers import (
     rewards, bookings, settings, stats, media
 )
 from backend.app.routers.settings import ensure_default_settings
+from backend.app.routers.cash_closing import run_auto_liquidations
 
 # Create DB schema tables
 Base.metadata.create_all(bind=engine)
@@ -49,6 +51,17 @@ try:
             conn.execute(text("ALTER TABLE product_sales ADD COLUMN points_redeemed INTEGER NOT NULL DEFAULT 0"))
             changed = True
         if changed:
+            conn.commit()
+    user_cols = [c["name"] for c in inspector.get_columns("users")]
+    with engine.connect() as conn:
+        u_changed = False
+        if "payout_weekday" not in user_cols:
+            conn.execute(text("ALTER TABLE users ADD COLUMN payout_weekday INTEGER DEFAULT 6"))
+            u_changed = True
+        if "payout_month_day" not in user_cols:
+            conn.execute(text("ALTER TABLE users ADD COLUMN payout_month_day INTEGER DEFAULT 0"))
+            u_changed = True
+        if u_changed:
             conn.commit()
 except Exception as e:
     print(f"[DB Migration Warning]: {e}")
@@ -91,6 +104,21 @@ app.include_router(bookings.router)
 app.include_router(settings.router)
 app.include_router(stats.router)
 app.include_router(media.router)
+
+
+async def _auto_liquidation_scheduler():
+    while True:
+        try:
+            with SessionLocal() as db:
+                run_auto_liquidations(db)
+        except Exception as exc:
+            print(f"[AutoLiquidation Warning]: {exc}")
+        await asyncio.sleep(60)
+
+
+@app.on_event("startup")
+async def start_auto_liquidation_task():
+    asyncio.create_task(_auto_liquidation_scheduler())
 
 # Mount uploads static files directory
 UPLOADS_DIR = os.getenv("UPLOADS_DIR", os.path.join(

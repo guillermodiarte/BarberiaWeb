@@ -13,6 +13,8 @@ class UserBase(BaseModel):
     fixed_rent_amount: float = 0.0
     fixed_rent_period: str = "monthly"
     payout_frequency: str = "daily"  # "daily" | "weekly" | "biweekly" | "monthly"
+    payout_weekday: Optional[int] = 6  # 0=Lunes .. 6=Domingo
+    payout_month_day: Optional[int] = 0  # 0=Fin de mes, 1..31=día del mes
 
 class UserCreate(UserBase):
     password: str
@@ -28,6 +30,8 @@ class UserUpdate(BaseModel):
     fixed_rent_amount: Optional[float] = None
     fixed_rent_period: Optional[str] = None
     payout_frequency: Optional[str] = None
+    payout_weekday: Optional[int] = None
+    payout_month_day: Optional[int] = None
     password: Optional[str] = None
 
 class UserOut(UserBase):

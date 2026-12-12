@@ -68,7 +68,9 @@ def create_barber(
         commission_percentage=barber_in.commission_percentage,
         fixed_rent_amount=barber_in.fixed_rent_amount,
         fixed_rent_period=barber_in.fixed_rent_period,
-        payout_frequency=barber_in.payout_frequency or "daily"
+        payout_frequency=barber_in.payout_frequency or "daily",
+        payout_weekday=barber_in.payout_weekday if barber_in.payout_weekday is not None else 6,
+        payout_month_day=barber_in.payout_month_day if barber_in.payout_month_day is not None else (15 if barber_in.payout_frequency == "biweekly" else 0)
     )
     db.add(barber)
     db.commit()
