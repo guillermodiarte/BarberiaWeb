@@ -9,6 +9,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -16,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.barbershop.crm.core.database.entities.ServiceRecordEntity
 import com.barbershop.crm.core.database.entities.SyncStatus
 import com.barbershop.crm.core.session.SessionManager
 import com.barbershop.crm.core.utils.formatPrice
@@ -28,6 +30,7 @@ import kotlinx.coroutines.launch
 fun HistorialScreen(
     repository: BarberRepository,
     isAdmin: Boolean = false,
+    isSuperAdmin: Boolean = false,
     tenantUrl: String = SessionManager.DEFAULT_TENANT_URL,
     onNavigateBack: () -> Unit
 ) {
@@ -36,6 +39,7 @@ fun HistorialScreen(
     val records by repository.getLocalRecords().collectAsState(initial = emptyList())
     var isRefreshing by remember { mutableStateOf(false) }
     var uploadingRecordId by remember { mutableStateOf<Long?>(null) }
+    var recordToDelete by remember { mutableStateOf<ServiceRecordEntity?>(null) }
 
     Scaffold(
         topBar = {
@@ -167,6 +171,20 @@ fun HistorialScreen(
                                             Text("Pendiente", color = Amber500, style = MaterialTheme.typography.labelSmall)
                                         }
                                     }
+                                    val canDelete = (isAdmin && !record.isSettled) || isSuperAdmin
+                                    if (canDelete) {
+                                        IconButton(
+                                            onClick = { recordToDelete = record },
+                                            modifier = Modifier.size(28.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Delete,
+                                                contentDescription = "Eliminar corte",
+                                                tint = Rose500,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
                                 }
                                 ReceiptActionRow(
                                     record = record,
@@ -190,5 +208,46 @@ fun HistorialScreen(
                 }
             }
         }
+    }
+
+    if (recordToDelete != null) {
+        val target = recordToDelete!!
+        AlertDialog(
+            onDismissRequest = { recordToDelete = null },
+            containerColor = Slate900,
+            title = { Text("Eliminar Corte", color = Slate50, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    text = if (target.isSettled)
+                        "Este corte ya fue liquidado en un cierre de caja. ¿Seguro que deseas eliminarlo como SuperAdmin?"
+                    else
+                        "¿Seguro que deseas eliminar este corte (${target.serviceName})?",
+                    color = Slate300
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        recordToDelete = null
+                        coroutineScope.launch {
+                            val res = repository.deleteServiceRecord(target)
+                            res.onSuccess {
+                                Toast.makeText(context, "Corte eliminado", Toast.LENGTH_SHORT).show()
+                            }.onFailure { err ->
+                                Toast.makeText(context, err.message ?: "Error al eliminar", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Rose500)
+                ) {
+                    Text("Eliminar", color = Slate50, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { recordToDelete = null }) {
+                    Text("Cancelar", color = Slate400)
+                }
+            }
+        )
     }
 }

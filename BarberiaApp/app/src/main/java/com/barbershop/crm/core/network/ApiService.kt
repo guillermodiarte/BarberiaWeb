@@ -2,6 +2,7 @@ package com.barbershop.crm.core.network
 
 import com.barbershop.crm.data.models.*
 import okhttp3.MultipartBody
+import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.*
 
@@ -130,6 +131,12 @@ interface ApiService {
         @Query("include_admins") includeAdmins: Boolean = true
     ): Response<List<UserDto>>
 
+    @POST("api/barbers")
+    suspend fun createBarber(@Body barber: UserCreateDto): Response<UserDto>
+
+    @PUT("api/barbers/{id}")
+    suspend fun updateBarber(@Path("id") id: Int, @Body barber: UserUpdateDto): Response<UserDto>
+
     @DELETE("api/barbers/{id}")
     suspend fun toggleBarber(@Path("id") id: Int): Response<Unit>
 
@@ -168,4 +175,36 @@ interface ApiService {
         @Path("key") key: String,
         @Body body: Map<String, String>
     ): Response<SettingDto>
+
+    // Backups & Restauración
+    @GET("api/backups")
+    suspend fun getBackups(): Response<BackupListResponseDto>
+
+    @POST("api/backups/db")
+    suspend fun createDbBackup(): Response<BackupCreateResponseDto>
+
+    @POST("api/backups/media")
+    suspend fun createMediaBackup(): Response<BackupCreateResponseDto>
+
+    @Streaming
+    @GET("api/backups/db/download")
+    suspend fun downloadDbBackup(@Query("filename") filename: String? = null): Response<ResponseBody>
+
+    @Streaming
+    @GET("api/backups/media/download")
+    suspend fun downloadMediaBackup(@Query("filename") filename: String? = null): Response<ResponseBody>
+
+    @Multipart
+    @POST("api/backups/db/restore")
+    suspend fun restoreDbBackup(@Part file: MultipartBody.Part): Response<GenericMessageResponse>
+
+    @Multipart
+    @POST("api/backups/media/restore")
+    suspend fun restoreMediaBackup(@Part file: MultipartBody.Part): Response<GenericMessageResponse>
+
+    @DELETE("api/backups/{kind}/{filename}")
+    suspend fun deleteBackup(
+        @Path("kind") kind: String,
+        @Path("filename") filename: String
+    ): Response<GenericMessageResponse>
 }

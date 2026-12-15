@@ -323,6 +323,24 @@ class BarberRepository(private val context: Context) {
         }
     }
 
+    suspend fun deleteServiceRecord(record: ServiceRecordEntity): Result<Unit> {
+        return try {
+            if (record.remoteId != null) {
+                val resp = networkClient.getApiService().deleteServiceRecord(record.remoteId)
+                if (!resp.isSuccessful) {
+                    val errMsg = resp.errorBody()?.string()?.let { raw ->
+                        try { org.json.JSONObject(raw).optString("detail", "") } catch (_: Exception) { "" }
+                    }.orEmpty().ifBlank { "No se pudo eliminar el registro (${resp.code()})" }
+                    return Result.failure(Exception(errMsg))
+                }
+            }
+            db.serviceRecordDao().deleteRecord(record)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun refreshMe() {
         try {
             val resp = networkClient.getApiService().getMe()

@@ -35,7 +35,39 @@ data class UserDto(
     @SerializedName("commission_percentage") val commissionPercentage: Double?,
     @SerializedName("fixed_rent_amount") val fixedRentAmount: Double?,
     @SerializedName("fixed_rent_period") val fixedRentPeriod: String?,
-    @SerializedName("payout_frequency") val payoutFrequency: String?
+    @SerializedName("payout_frequency") val payoutFrequency: String?,
+    @SerializedName("payout_weekday") val payoutWeekday: Int? = 6,
+    @SerializedName("payout_month_day") val payoutMonthDay: Int? = 0
+)
+
+data class UserCreateDto(
+    val email: String,
+    @SerializedName("full_name") val fullName: String,
+    val phone: String? = null,
+    val role: String = "barber",
+    @SerializedName("payment_scheme") val paymentScheme: String = "commission",
+    @SerializedName("commission_percentage") val commissionPercentage: Double = 50.0,
+    @SerializedName("fixed_rent_amount") val fixedRentAmount: Double = 0.0,
+    @SerializedName("fixed_rent_period") val fixedRentPeriod: String = "monthly",
+    @SerializedName("payout_frequency") val payoutFrequency: String = "daily",
+    @SerializedName("payout_weekday") val payoutWeekday: Int? = 6,
+    @SerializedName("payout_month_day") val payoutMonthDay: Int? = 0,
+    val password: String
+)
+
+data class UserUpdateDto(
+    val email: String? = null,
+    @SerializedName("full_name") val fullName: String? = null,
+    val phone: String? = null,
+    val role: String? = null,
+    @SerializedName("payment_scheme") val paymentScheme: String? = null,
+    @SerializedName("commission_percentage") val commissionPercentage: Double? = null,
+    @SerializedName("fixed_rent_amount") val fixedRentAmount: Double? = null,
+    @SerializedName("fixed_rent_period") val fixedRentPeriod: String? = null,
+    @SerializedName("payout_frequency") val payoutFrequency: String? = null,
+    @SerializedName("payout_weekday") val payoutWeekday: Int? = null,
+    @SerializedName("payout_month_day") val payoutMonthDay: Int? = null,
+    val password: String? = null
 )
 
 data class ServiceDto(
@@ -268,4 +300,25 @@ data class SettingDto(
     val key: String,
     val value: String?,
     val description: String?
+)
+
+data class BackupItemDto(
+    val filename: String,
+    @SerializedName("size_bytes") val sizeBytes: Long,
+    @SerializedName("created_at") val createdAt: String,
+    val kind: String // "auto" | "manual"
+)
+
+data class BackupListResponseDto(
+    @SerializedName("auto_backup_enabled") val autoBackupEnabled: Boolean,
+    @SerializedName("retention_days") val retentionDays: Int,
+    @SerializedName("db_backups") val dbBackups: List<BackupItemDto>,
+    @SerializedName("media_backups") val mediaBackups: List<BackupItemDto>
+)
+
+data class BackupCreateResponseDto(
+    val message: String,
+    val filename: String,
+    @SerializedName("size_bytes") val sizeBytes: Long,
+    @SerializedName("files_count") val filesCount: Int? = null
 )

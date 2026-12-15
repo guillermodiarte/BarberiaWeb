@@ -268,10 +268,6 @@ fun AppNavHost(
                         coroutineScope.launch { drawerState.close() }
                         navController.navigate(Screen.Clientes.route)
                     }
-                    DrawerMenuItem(title = "Estadísticas & Finanzas", icon = Icons.Default.BarChart, selected = currentRoute == Screen.Estadisticas.route) {
-                        coroutineScope.launch { drawerState.close() }
-                        navController.navigate(Screen.Estadisticas.route)
-                    }
 
                     if (isBookingEnabled) {
                         DrawerMenuItem(title = "Reservas & Turnos", icon = Icons.Default.CalendarMonth, selected = currentRoute == Screen.Reservas.route) {
@@ -288,9 +284,19 @@ fun AppNavHost(
                             navController.navigate(Screen.Barberos.route)
                         }
 
+                        DrawerMenuItem(title = "Estadísticas & Finanzas", icon = Icons.Default.BarChart, selected = currentRoute == Screen.Estadisticas.route) {
+                            coroutineScope.launch { drawerState.close() }
+                            navController.navigate(Screen.Estadisticas.route)
+                        }
+
                         DrawerMenuItem(title = "Configuración del Sistema", icon = Icons.Default.Settings, selected = currentRoute == Screen.Config.route) {
                             coroutineScope.launch { drawerState.close() }
                             navController.navigate(Screen.Config.route)
+                        }
+                    } else {
+                        DrawerMenuItem(title = "Estadísticas & Finanzas", icon = Icons.Default.BarChart, selected = currentRoute == Screen.Estadisticas.route) {
+                            coroutineScope.launch { drawerState.close() }
+                            navController.navigate(Screen.Estadisticas.route)
                         }
                     }
 
@@ -590,6 +596,7 @@ fun AppNavHost(
                     HistorialScreen(
                         repository = repository,
                         isAdmin = isAdmin,
+                        isSuperAdmin = role == "superadmin",
                         tenantUrl = currentTenantUrl,
                         onNavigateBack = { navController.popBackStack() }
                     )

@@ -201,5 +201,8 @@ fun ConfigScreen(
             Spacer(modifier = Modifier.width(8.dp))
             Text("Guardar Configuración", color = Slate950, fontWeight = FontWeight.Bold)
         }
+
+        // BACKUPS & RESTAURACIÓN
+        BackupsCard(networkClient = networkClient)
     }
 }
