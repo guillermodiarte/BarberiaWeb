@@ -25,6 +25,7 @@ def get_default_settings():
         "product_commission_type": ("percentage", "Tipo de comisión al barbero vendedor por venta de producto: percentage o fixed"),
         "product_commission_value": ("10", "Valor de comisión al barbero por venta de producto (% o monto fijo en ARS)"),
         "allow_barber_collection": ("false", "Permitir que los barberos cobren directamente por transferencia a sus cuentas"),
+        "auto_closing_time": ("00:00", "Horario de cierre de caja automático (formato HH:MM en GMT-3 Argentina)"),
         "points_per_ars": ("0.01", "Puntos de fidelidad por cada peso argentino gastado"),
         "barbershop_name": (os.getenv("BARBERSHOP_NAME", "BarberShop Elite"), "Nombre comercial de la barbería"),
         "barbershop_short_code": ("elite", "Código corto único para vincular la App Móvil"),

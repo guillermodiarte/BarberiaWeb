@@ -1,11 +1,11 @@
 import json
 import calendar
-from datetime import datetime, date, timedelta
+from datetime import datetime, date, time, timedelta, timezone
 from typing import List, Optional, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
 from backend.app.database import get_db
-from backend.app.models import CashClosing, ServiceRecord, ProductSale, Expense, User
+from backend.app.models import CashClosing, ServiceRecord, ProductSale, Expense, User, SystemSetting
 from backend.app.schemas import CashClosingPreview, CashClosingCreate, CashClosingOut
 from backend.app.auth import require_admin
 
@@ -439,34 +439,72 @@ def _month_closing_date(year: int, month: int, target_day: int) -> date:
     return date(year, month, day_num)
 
 
-def get_last_overdue_cutoff_date(barber: User, today: Optional[date] = None) -> Optional[date]:
-    """Devuelve la fecha de corte más reciente que ya venció (estrictamente < today)
-    según la frecuencia y día/fecha configurados para el barbero.
+ARG_TZ = timezone(timedelta(hours=-3))
+
+
+def _parse_closing_time(raw_time: Optional[str]) -> time:
+    try:
+        parts = (raw_time or "00:00").strip().split(":")
+        h = int(parts[0])
+        m = int(parts[1]) if len(parts) > 1 else 0
+        if 0 <= h <= 23 and 0 <= m <= 59:
+            return time(h, m)
+    except Exception:
+        pass
+    return time(0, 0)
+
+
+def _to_closing_dt_arg(closing_day: date, closing_time: time) -> datetime:
+    """Si la hora es 00:00, el cierre del día `closing_day` ocurre al terminar ese día (00:00 del día siguiente)."""
+    effective_day = closing_day + timedelta(days=1) if closing_time == time(0, 0) else closing_day
+    return datetime.combine(effective_day, closing_time, tzinfo=ARG_TZ)
+
+
+def get_last_overdue_cutoff_dt_arg(
+    barber: User,
+    closing_time: time,
+    now_arg: Optional[datetime] = None,
+) -> Optional[datetime]:
+    """Devuelve el momento de corte más reciente (en GMT-3 Argentina) que ya venció (<= now_arg)
+    según la frecuencia, día/fecha del barbero y la hora global de cierre.
     """
-    today = today or date.today()
+    now_arg = now_arg or datetime.now(timezone.utc).astimezone(ARG_TZ)
+    today = now_arg.date()
     freq = (getattr(barber, "payout_frequency", None) or "daily").lower()
 
     if freq == "daily":
-        return today - timedelta(days=1)
+        candidates = [
+            _to_closing_dt_arg(today - timedelta(days=2), closing_time),
+            _to_closing_dt_arg(today - timedelta(days=1), closing_time),
+            _to_closing_dt_arg(today, closing_time),
+        ]
+        past = [dt for dt in candidates if dt <= now_arg]
+        return max(past) if past else None
 
     if freq == "weekly":
         target_wd = getattr(barber, "payout_weekday", None)
         if target_wd is None:
             target_wd = 6  # Domingo por defecto
         days_since = (today.weekday() - int(target_wd)) % 7
-        if days_since == 0:
-            days_since = 7  # Hoy es el día de cierre; recién vence a las 00:00 de mañana
-        return today - timedelta(days=days_since)
+        latest_wd_date = today - timedelta(days=days_since)
+        candidates = [
+            _to_closing_dt_arg(latest_wd_date - timedelta(days=7), closing_time),
+            _to_closing_dt_arg(latest_wd_date, closing_time),
+        ]
+        past = [dt for dt in candidates if dt <= now_arg]
+        return max(past) if past else None
 
     if freq == "monthly":
         target_day = getattr(barber, "payout_month_day", None)
         if target_day is None:
             target_day = 0  # Fin de mes por defecto
-        this_m = _month_closing_date(today.year, today.month, int(target_day))
-        if this_m < today:
-            return this_m
         prev_y, prev_m = (today.year - 1, 12) if today.month == 1 else (today.year, today.month - 1)
-        return _month_closing_date(prev_y, prev_m, int(target_day))
+        candidates = [
+            _to_closing_dt_arg(_month_closing_date(prev_y, prev_m, int(target_day)), closing_time),
+            _to_closing_dt_arg(_month_closing_date(today.year, today.month, int(target_day)), closing_time),
+        ]
+        past = [dt for dt in candidates if dt <= now_arg]
+        return max(past) if past else None
 
     if freq == "biweekly":
         target_day = getattr(barber, "payout_month_day", None)
@@ -474,26 +512,34 @@ def get_last_overdue_cutoff_date(barber: User, today: Optional[date] = None) -> 
             target_day = 15  # Día 15 por defecto
         target_day = int(target_day)
         prev_y, prev_m = (today.year - 1, 12) if today.month == 1 else (today.year, today.month - 1)
-        candidates: List[date] = []
+        candidate_dates: List[date] = []
         for y, m in [(prev_y, prev_m), (today.year, today.month)]:
             last_dom = calendar.monthrange(y, m)[1]
             if target_day <= 0:
-                candidates.append(date(y, m, min(15, last_dom)))
-                candidates.append(date(y, m, last_dom))
+                candidate_dates.append(date(y, m, min(15, last_dom)))
+                candidate_dates.append(date(y, m, last_dom))
             else:
                 d1 = min(target_day, last_dom)
-                candidates.append(date(y, m, d1))
+                candidate_dates.append(date(y, m, d1))
                 d2 = last_dom if d1 <= 15 else max(1, d1 - 15)
-                candidates.append(date(y, m, d2))
-        past = [d for d in candidates if d < today]
+                candidate_dates.append(date(y, m, d2))
+        past = [_to_closing_dt_arg(d, closing_time) for d in candidate_dates if _to_closing_dt_arg(d, closing_time) <= now_arg]
         return max(past) if past else None
 
-    return today - timedelta(days=1)
+    candidates = [
+        _to_closing_dt_arg(today - timedelta(days=1), closing_time),
+        _to_closing_dt_arg(today, closing_time),
+    ]
+    past = [dt for dt in candidates if dt <= now_arg]
+    return max(past) if past else None
 
 
 def run_auto_liquidations(db: Session) -> int:
-    """Liquida automáticamente registros sin cerrar de períodos ya vencidos para cada barbero."""
-    today = date.today()
+    """Liquida automáticamente registros sin cerrar de períodos ya vencidos según horario GMT-3 Argentina."""
+    setting = db.query(SystemSetting).filter(SystemSetting.key == "auto_closing_time").first()
+    closing_time = _parse_closing_time(setting.value if setting else "00:00")
+    now_arg = datetime.now(timezone.utc).astimezone(ARG_TZ)
+
     barbers = db.query(User).filter(User.role.in_(["barber", "admin"]), User.is_active == True).all()
     if not barbers:
         return 0
@@ -508,17 +554,17 @@ def run_auto_liquidations(db: Session) -> int:
     created_count = 0
 
     for barber in barbers:
-        cutoff_date = get_last_overdue_cutoff_date(barber, today=today)
-        if not cutoff_date:
+        cutoff_arg = get_last_overdue_cutoff_dt_arg(barber, closing_time=closing_time, now_arg=now_arg)
+        if not cutoff_arg:
             continue
 
-        cutoff_end_dt = datetime.combine(cutoff_date, datetime.max.time())
+        cutoff_end_utc = cutoff_arg.astimezone(timezone.utc).replace(tzinfo=None)
         lookback_start = datetime(2020, 1, 1)
 
         summary = compute_closing_summary(
             db,
             lookback_start,
-            cutoff_end_dt,
+            cutoff_end_utc,
             barber_id=barber.id,
             only_unsettled=True,
         )
@@ -545,7 +591,7 @@ def run_auto_liquidations(db: Session) -> int:
             barber_id=barber.id,
             period_type=freq,
             start_date=lookback_start,
-            end_date=cutoff_end_dt,
+            end_date=cutoff_end_utc,
             total_cash_drawer=summary["total_cash_drawer"],
             total_digital_shop=summary["total_digital_shop"],
             total_digital_barber=summary["total_digital_barber"],
@@ -555,7 +601,7 @@ def run_auto_liquidations(db: Session) -> int:
             total_variable_expenses=summary["total_variable_expenses"],
             net_admin_profit=summary["net_admin_profit"],
             details_json=json.dumps(details_payload, ensure_ascii=False),
-            notes=f"Liquidación automática ({freq_labels.get(freq, freq)}) al {cutoff_date.strftime('%d/%m/%Y')}",
+            notes=f"Liquidación automática ({freq_labels.get(freq, freq)}) al {cutoff_arg.strftime('%d/%m/%Y %H:%M')} (GMT-3)",
         )
         db.add(closing)
         db.flush()

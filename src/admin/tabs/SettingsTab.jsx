@@ -4,7 +4,7 @@ import {
   CreditCard, Calendar, Store, Phone, MapPin, Hash, Sparkles,
   ExternalLink, Navigation, HelpCircle, ShieldCheck, Palette,
   Image as ImageIcon, Check, RefreshCw, Sliders, Plus, Trash2, ArrowUp, ArrowDown, UploadCloud, Eye, Globe,
-  Pencil, Gift, Smartphone, QrCode, Copy, Database
+  Pencil, Gift, Smartphone, QrCode, Copy, Database, Clock
 } from 'lucide-react';
 import { api } from '../../api';
 import { useAuth } from '../../context/AuthContext';
@@ -1811,6 +1811,40 @@ export const SettingsTab = () => {
                 <span className="text-[11px] text-slate-500">
                   Totalmente automatizado con esquema por comisión y alquiler fijo.
                 </span>
+              </div>
+            </div>
+
+            <div className="bg-slate-950 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4 flex flex-col justify-between lg:col-span-2">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div className="space-y-1">
+                  <span className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center space-x-1.5">
+                    <Clock className="w-3.5 h-3.5" />
+                    <span>Horario de Cierre Automático de Caja (GMT-3 Argentina)</span>
+                  </span>
+                  <h4 className="text-sm font-bold text-white">
+                    Hora única global para liquidaciones automáticas
+                  </h4>
+                  <p className="text-xs text-slate-400 leading-relaxed max-w-2xl">
+                    Se aplica por igual a todos los barberos y administradores sin importar si su cierre es diario, semanal, quincenal o mensual. Si el horario es <strong className="text-slate-200">00:00</strong>, se liquida al finalizar el día de cierre correspondiente.
+                  </p>
+                </div>
+
+                <div className="flex items-center space-x-2 shrink-0">
+                  <input
+                    type="time"
+                    value={settings.auto_closing_time || '00:00'}
+                    onChange={(e) => setSettings({ ...settings, auto_closing_time: e.target.value })}
+                    className="bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white font-mono font-bold text-sm focus:outline-none focus:border-amber-500"
+                  />
+                  <button
+                    onClick={() => handleUpdate('auto_closing_time', settings.auto_closing_time || '00:00')}
+                    disabled={savingKey === 'auto_closing_time'}
+                    className="px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold rounded-xl transition-all shadow-md active:scale-95 flex items-center space-x-1.5"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>{savingKey === 'auto_closing_time' ? 'Guardando...' : 'Guardar Horario'}</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>

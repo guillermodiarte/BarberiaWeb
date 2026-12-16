@@ -28,6 +28,7 @@ fun ConfigScreen(
     var pointsPerCut by remember { mutableStateOf("10") }
     var pointsThreshold by remember { mutableStateOf("50") }
     var depositAmount by remember { mutableStateOf("2000") }
+    var autoClosingTime by remember { mutableStateOf("00:00") }
     var bookingsPaused by remember { mutableStateOf(false) }
     var depositRequired by remember { mutableStateOf(true) }
 
@@ -43,6 +44,7 @@ fun ConfigScreen(
                         "loyalty_points_per_service" -> pointsPerCut = s.value ?: "10"
                         "loyalty_free_cut_points_threshold" -> pointsThreshold = s.value ?: "50"
                         "booking_deposit_amount" -> depositAmount = s.value ?: "2000"
+                        "auto_closing_time" -> autoClosingTime = s.value ?: "00:00"
                         "booking_system_paused" -> bookingsPaused = s.value == "true"
                         "booking_require_deposit" -> depositRequired = s.value != "false"
                     }
@@ -170,6 +172,37 @@ fun ConfigScreen(
             }
         }
 
+        // SECCIÓN CIERRE DE CAJA AUTOMÁTICO
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Slate900),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Cierre de Caja Automático (GMT-3 Argentina)",
+                    color = Amber400,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Horario único diario/semanal/quincenal/mensual en que se liquidan los períodos vencidos (formato 24h HH:MM).",
+                    color = Slate400,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                OutlinedTextField(
+                    value = autoClosingTime,
+                    onValueChange = { v ->
+                        val cleaned = v.filter { it.isDigit() || it == ':' }.take(5)
+                        autoClosingTime = cleaned
+                    },
+                    label = { Text("Horario de cierre (HH:MM, ej: 00:00 o 23:30)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+
         // GUARDAR CAMBIOS
         Button(
             onClick = {
@@ -182,6 +215,13 @@ fun ConfigScreen(
                         api.updateSetting("booking_system_paused", mapOf("value" to bookingsPaused.toString()))
                         api.updateSetting("booking_require_deposit", mapOf("value" to depositRequired.toString()))
                         api.updateSetting("booking_deposit_amount", mapOf("value" to depositAmount))
+                        val normalizedTime = if (Regex("^([01]\\d|2[0-3]):[0-5]\\d$").matches(autoClosingTime.trim())) {
+                            autoClosingTime.trim()
+                        } else {
+                            "00:00"
+                        }
+                        autoClosingTime = normalizedTime
+                        api.updateSetting("auto_closing_time", mapOf("value" to normalizedTime))
                         savedMessage = "¡Configuración actualizada con éxito!"
                     } catch (e: Exception) {
                         savedMessage = "Error al actualizar en servidor: ${e.message}"
