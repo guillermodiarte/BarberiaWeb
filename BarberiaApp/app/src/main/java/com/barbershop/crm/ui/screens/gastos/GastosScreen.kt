@@ -1,14 +1,16 @@
 package com.barbershop.crm.ui.screens.gastos
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ReceiptLong
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,6 +21,35 @@ import com.barbershop.crm.core.utils.formatPrice
 import com.barbershop.crm.data.repository.BarberRepository
 import com.barbershop.crm.ui.theme.*
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+
+private fun normalizeExpenseCategory(cat: String): String {
+    return when (cat.lowercase()) {
+        "fixed", "services" -> "services"
+        "maintenance" -> "maintenance"
+        else -> "supplies"
+    }
+}
+
+private fun categoryLabel(cat: String): String {
+    return when (normalizeExpenseCategory(cat)) {
+        "services" -> "Servicios"
+        "maintenance" -> "Mantenimiento"
+        else -> "Insumos"
+    }
+}
+
+private fun formatMonthKey(cal: Calendar): String {
+    val sdf = SimpleDateFormat("yyyy-MM", Locale.getDefault())
+    return sdf.format(cal.time)
+}
+
+private fun formatMonthTitle(cal: Calendar): String {
+    val sdf = SimpleDateFormat("MMMM yyyy", Locale("es", "AR"))
+    return sdf.format(cal.time).replaceFirstChar { it.uppercase() }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -26,8 +57,17 @@ fun GastosScreen(
     repository: BarberRepository
 ) {
     val coroutineScope = rememberCoroutineScope()
-    val expenses by repository.getLocalExpenses().collectAsState(initial = emptyList())
+    val allExpenses by repository.getLocalExpenses().collectAsState(initial = emptyList())
     var isRefreshing by remember { mutableStateOf(false) }
+
+    var monthOffset by remember { mutableStateOf(0) }
+    var categoryFilter by remember { mutableStateOf("") } // "", "services", "maintenance", "supplies"
+
+    val selectedCalendar = remember(monthOffset) {
+        Calendar.getInstance().apply { add(Calendar.MONTH, monthOffset) }
+    }
+    val selectedMonthKey = remember(selectedCalendar) { formatMonthKey(selectedCalendar) }
+    val selectedMonthTitle = remember(selectedCalendar) { formatMonthTitle(selectedCalendar) }
 
     LaunchedEffect(Unit) {
         isRefreshing = true
@@ -35,13 +75,25 @@ fun GastosScreen(
         isRefreshing = false
     }
 
+    val monthExpenses = remember(allExpenses, selectedMonthKey) {
+        allExpenses.filter { it.expenseDate.startsWith(selectedMonthKey) }
+    }
+
+    val filteredExpenses = remember(monthExpenses, categoryFilter) {
+        if (categoryFilter.isBlank()) monthExpenses
+        else monthExpenses.filter { normalizeExpenseCategory(it.category) == categoryFilter }
+    }
+
+    val totalServices = monthExpenses.filter { normalizeExpenseCategory(it.category) == "services" }.sumOf { it.amount }
+    val totalMaintenance = monthExpenses.filter { normalizeExpenseCategory(it.category) == "maintenance" }.sumOf { it.amount }
+    val totalSupplies = monthExpenses.filter { normalizeExpenseCategory(it.category) == "supplies" }.sumOf { it.amount }
+    val totalMonthExpenses = totalServices + totalMaintenance + totalSupplies
+
     var showCreateDialog by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("variable") }
+    var category by remember { mutableStateOf("services") }
     var description by remember { mutableStateOf("") }
-
-    val totalExpenses = expenses.sumOf { it.amount }
 
     Scaffold(
         floatingActionButton = {
@@ -60,44 +112,96 @@ fun GastosScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = "Gastos del Salón",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = Slate50
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Gastos del Salón",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = Slate50
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { monthOffset -= 1 }, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Default.ChevronLeft, contentDescription = "Mes anterior", tint = Slate300)
+                    }
+                    Text(
+                        text = selectedMonthTitle,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Amber400,
+                        fontWeight = FontWeight.Bold
+                    )
+                    IconButton(onClick = { monthOffset += 1 }, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Default.ChevronRight, contentDescription = "Mes siguiente", tint = Slate300)
+                    }
+                }
+            }
 
             Card(
                 colors = CardDefaults.cardColors(containerColor = Slate900),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(text = "Total Gastos Registrados", color = Slate400, style = MaterialTheme.typography.bodySmall)
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(text = "Total Egresos ($selectedMonthTitle)", color = Slate400, style = MaterialTheme.typography.bodySmall)
                     Text(
-                        text = formatPrice(totalExpenses),
+                        text = formatPrice(totalMonthExpenses),
                         color = Rose500,
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         softWrap = false
                     )
+                    Text(
+                        text = "Serv: ${formatPrice(totalServices)} · Mant: ${formatPrice(totalMaintenance)} · Ins: ${formatPrice(totalSupplies)}",
+                        color = Slate400,
+                        style = MaterialTheme.typography.labelSmall
+                    )
                 }
             }
 
-            if (isRefreshing && expenses.isEmpty()) {
+            // Filtros por categoría
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    "" to "Todos",
+                    "services" to "Servicios",
+                    "maintenance" to "Mantenimiento",
+                    "supplies" to "Insumos"
+                ).forEach { (key, lbl) ->
+                    FilterChip(
+                        selected = categoryFilter == key,
+                        onClick = { categoryFilter = key },
+                        label = { Text(lbl) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Amber500,
+                            selectedLabelColor = Slate950,
+                            containerColor = Slate900,
+                            labelColor = Slate400
+                        )
+                    )
+                }
+            }
+
+            if (isRefreshing && allExpenses.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = Amber500)
                 }
-            } else if (expenses.isEmpty()) {
+            } else if (filteredExpenses.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(text = "No hay gastos registrados.", color = Slate400)
+                    Text(text = "No hay gastos registrados en $selectedMonthTitle.", color = Slate400)
                 }
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(expenses) { e ->
+                    items(filteredExpenses, key = { it.id }) { e ->
                         Card(
                             colors = CardDefaults.cardColors(containerColor = Slate900),
                             shape = RoundedCornerShape(12.dp),
@@ -118,7 +222,11 @@ fun GastosScreen(
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Column {
                                         Text(text = e.title, color = Slate50, fontWeight = FontWeight.Bold)
-                                        Text(text = "${e.expenseDate} • ${e.category.uppercase()}", color = Slate400, style = MaterialTheme.typography.bodySmall)
+                                        Text(
+                                            text = "${e.expenseDate} • ${categoryLabel(e.category)}",
+                                            color = Slate400,
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
                                     }
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -151,6 +259,24 @@ fun GastosScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(
+                            "services" to "Servicios",
+                            "maintenance" to "Mantenimiento",
+                            "supplies" to "Insumos"
+                        ).forEach { (key, lbl) ->
+                            FilterChip(
+                                selected = category == key,
+                                onClick = { category = key },
+                                label = { Text(lbl) }
+                            )
+                        }
+                    }
                     OutlinedTextField(
                         value = amount,
                         onValueChange = { amount = it },

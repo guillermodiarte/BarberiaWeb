@@ -173,8 +173,8 @@ def compute_closing_summary(
 
     total_gross_revenue = total_gross_services + total_gross_sales
 
-    total_fixed_expenses = sum(e.amount for e in expenses if e.category == "fixed")
-    total_variable_expenses = sum(e.amount for e in expenses if e.category == "variable")
+    total_fixed_expenses = sum(e.amount for e in expenses if e.category in ("fixed", "services"))
+    total_variable_expenses = sum(e.amount for e in expenses if e.category not in ("fixed", "services"))
     total_all_expenses = total_fixed_expenses + total_variable_expenses
 
     # Net Admin Profit = Gross Revenue - Barber Payouts - Expenses

@@ -31,14 +31,16 @@ data class BarData(val label: String, val total: Double, val comision: Double)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EstadisticasScreen(repository: BarberRepository) {
+fun EstadisticasScreen(repository: BarberRepository, isAdmin: Boolean = false) {
     val allRecords by repository.getLocalRecords().collectAsState(initial = emptyList())
-    var periodo by remember { mutableStateOf(Periodo.SEMANA) }
+    val allExpenses by repository.getLocalExpenses().collectAsState(initial = emptyList())
+    var periodo by remember { mutableStateOf(Periodo.MES) }
     var isRefreshing by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         isRefreshing = true
         repository.refreshRecords()
+        if (isAdmin) repository.refreshExpenses()
         isRefreshing = false
     }
 
@@ -57,6 +59,22 @@ fun EstadisticasScreen(repository: BarberRepository) {
         }
     }
 
+    val filteredExpenses = remember(allExpenses, periodo, isAdmin) {
+        if (!isAdmin) emptyList()
+        else allExpenses.filter { exp ->
+            try {
+                val date = LocalDate.parse(exp.expenseDate.take(10))
+                when (periodo) {
+                    Periodo.SEMANA -> !date.isBefore(today.minusDays(6))
+                    Periodo.MES -> date.year == today.year && date.monthValue == today.monthValue
+                    Periodo.ANIO -> !date.isBefore(today.minusDays(364))
+                }
+            } catch (e: Exception) { false }
+        }
+    }
+    val totalGastos = filteredExpenses.sumOf { it.amount }
+    val totalShopEarnings = filteredRecords.sumOf { it.shopEarnings }
+    val gananciaNetaAdmin = totalShopEarnings - totalGastos
     // Agrupar por día para el gráfico
     val barData: List<BarData> = remember(filteredRecords, periodo) {
         val grouped = filteredRecords.groupBy { it.createdAt.take(10) }
@@ -188,6 +206,28 @@ fun EstadisticasScreen(repository: BarberRepository) {
             }
 
             Spacer(modifier = Modifier.height(20.dp))
+
+            if (isAdmin) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    StatCard(
+                        title = "Gastos Salón",
+                        value = formatPrice(totalGastos),
+                        color = Rose500,
+                        modifier = Modifier.weight(1f)
+                    )
+                    StatCard(
+                        title = if (gananciaNetaAdmin >= 0) "Ganancia Neta" else "Pérdida Neta",
+                        value = formatPrice(gananciaNetaAdmin),
+                        color = if (gananciaNetaAdmin >= 0) Emerald500 else Rose500,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
 
             // Gráfico de barras
             Card(

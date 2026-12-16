@@ -173,6 +173,12 @@ export const FinancesTab = ({ user }) => {
     const salesShopProfit = productSales.reduce((acc, s) => acc + (s.shop_earnings || 0), 0);
 
     const totalExpenses = expenses.reduce((acc, e) => acc + (e.amount || 0), 0);
+    const expensesByCategory = { services: 0, maintenance: 0, supplies: 0 };
+    expenses.forEach((e) => {
+      if (e.category === 'fixed' || e.category === 'services') expensesByCategory.services += e.amount || 0;
+      else if (e.category === 'maintenance') expensesByCategory.maintenance += e.amount || 0;
+      else expensesByCategory.supplies += e.amount || 0;
+    });
 
     const totalGross = cutsGross + salesGross;
     const totalBarberPay = cutsBarberPay + salesBarberPay;
@@ -198,6 +204,7 @@ export const FinancesTab = ({ user }) => {
       totalGross,
       totalBarberPay,
       totalExpenses,
+      expensesByCategory,
       totalLossesAndCosts,
       adminNetProfit,
       byPayment,
@@ -543,11 +550,13 @@ export const FinancesTab = ({ user }) => {
 
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4">
           <div className="flex items-center justify-between text-xs text-slate-400">
-            <span>Gastos / Egresos del Salón</span>
+            <span>Gastos / Pérdidas del Salón</span>
             <TrendingDown className="w-4 h-4 text-rose-400" />
           </div>
           <div className="text-2xl font-extrabold text-rose-400 mt-2">{formatARS(financials.totalExpenses)}</div>
-          <div className="text-[11px] text-slate-400 mt-1">{expenses.length} gastos registrados en el período</div>
+          <div className="text-[11px] text-slate-400 mt-1">
+            Serv: {formatARS(financials.expensesByCategory.services)} · Mant: {formatARS(financials.expensesByCategory.maintenance)} · Ins: {formatARS(financials.expensesByCategory.supplies)}
+          </div>
         </div>
 
         <div

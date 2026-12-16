@@ -1,4 +1,5 @@
 from datetime import datetime, date
+import calendar
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
@@ -11,16 +12,32 @@ router = APIRouter(prefix="/api/expenses", tags=["Gastos y Egresos"])
 
 @router.get("", response_model=List[ExpenseOut])
 def list_expenses(
-    category: Optional[str] = Query(None, description="'fixed' o 'variable'"),
+    category: Optional[str] = Query(None, description="'services', 'maintenance', 'supplies' (o legado 'fixed', 'variable')"),
+    month: Optional[str] = Query(None, description="Mes en formato YYYY-MM"),
     date_from: Optional[str] = None,
     date_to: Optional[str] = None,
-    limit: int = 100,
+    limit: int = 500,
     db: Session = Depends(get_db),
     admin: User = Depends(require_admin)
 ):
     query = db.query(Expense)
     if category:
-        query = query.filter(Expense.category == category)
+        if category == "services":
+            query = query.filter(Expense.category.in_(["services", "fixed"]))
+        elif category == "supplies":
+            query = query.filter(Expense.category.in_(["supplies", "variable"]))
+        else:
+            query = query.filter(Expense.category == category)
+    if month:
+        try:
+            y, m = map(int, month.split("-"))
+            last_day = calendar.monthrange(y, m)[1]
+            query = query.filter(
+                Expense.expense_date >= date(y, m, 1),
+                Expense.expense_date <= date(y, m, last_day),
+            )
+        except ValueError:
+            pass
     if date_from:
         try:
             d_from = datetime.strptime(date_from, "%Y-%m-%d").date()

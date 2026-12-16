@@ -589,7 +589,7 @@ fun AppNavHost(
                 }
 
                 composable(Screen.Estadisticas.route) {
-                    EstadisticasScreen(repository = repository)
+                    EstadisticasScreen(repository = repository, isAdmin = isAdmin)
                 }
 
                 composable(Screen.Historial.route) {
