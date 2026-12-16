@@ -165,6 +165,33 @@ class ProductOut(ProductBase):
     class Config:
         from_attributes = True
 
+# --- Salon Assets (Physical Inventory) ---
+class SalonAssetBase(BaseModel):
+    name: str
+    category: str = "Equipamiento"
+    quantity: int = 1
+    serial_number: Optional[str] = None
+    photo_url: Optional[str] = None
+    notes: Optional[str] = None
+
+class SalonAssetCreate(SalonAssetBase):
+    pass
+
+class SalonAssetUpdate(BaseModel):
+    name: Optional[str] = None
+    category: Optional[str] = None
+    quantity: Optional[int] = None
+    serial_number: Optional[str] = None
+    photo_url: Optional[str] = None
+    notes: Optional[str] = None
+
+class SalonAssetOut(SalonAssetBase):
+    id: int
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
 # --- Service Records (Core CRM) ---
 class ServiceRecordCreate(BaseModel):
     service_id: int

@@ -1,10 +1,14 @@
 from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File
 from sqlalchemy.orm import Session
 from backend.app.database import get_db
-from backend.app.models import Product, User
-from backend.app.schemas import ProductCreate, ProductUpdate, ProductOut, StockAdjustment
+from backend.app.models import Product, SalonAsset, User
+from backend.app.schemas import (
+    ProductCreate, ProductUpdate, ProductOut, StockAdjustment,
+    SalonAssetCreate, SalonAssetUpdate, SalonAssetOut
+)
 from backend.app.auth import require_admin, require_barber_or_admin
+from backend.app.routers.media import optimize_image
 
 router = APIRouter(prefix="/api/inventory", tags=["Inventario y Stock"])
 
@@ -25,6 +29,87 @@ def list_products(
         query = query.filter(Product.stock_quantity <= Product.min_stock_alert)
 
     return query.order_by(Product.name.asc()).all()
+
+@router.get("/assets", response_model=List[SalonAssetOut])
+def list_salon_assets(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_barber_or_admin)
+):
+    return db.query(SalonAsset).order_by(SalonAsset.created_at.desc(), SalonAsset.id.desc()).all()
+
+
+@router.post("/assets/upload-photo")
+async def upload_asset_photo(
+    file: UploadFile = File(...),
+    admin: User = Depends(require_admin)
+):
+    file_bytes = await file.read()
+    if not file_bytes:
+        raise HTTPException(status_code=400, detail="El archivo está vacío.")
+    try:
+        filename, size_kb = optimize_image(file_bytes, "inventario", file.filename or "articulo.jpg")
+        return {
+            "success": True,
+            "url": f"/uploads/inventario/{filename}",
+            "size_kb": size_kb
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error al procesar la imagen: {str(e)}")
+
+
+@router.post("/assets", response_model=SalonAssetOut, status_code=status.HTTP_201_CREATED)
+def create_salon_asset(
+    asset_in: SalonAssetCreate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin)
+):
+    asset = SalonAsset(
+        name=asset_in.name,
+        category=asset_in.category or "Equipamiento",
+        quantity=asset_in.quantity if asset_in.quantity is not None else 1,
+        serial_number=asset_in.serial_number,
+        photo_url=asset_in.photo_url,
+        notes=asset_in.notes,
+    )
+    db.add(asset)
+    db.commit()
+    db.refresh(asset)
+    return asset
+
+
+@router.put("/assets/{asset_id}", response_model=SalonAssetOut)
+def update_salon_asset(
+    asset_id: int,
+    asset_in: SalonAssetUpdate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin)
+):
+    asset = db.query(SalonAsset).filter(SalonAsset.id == asset_id).first()
+    if not asset:
+        raise HTTPException(status_code=404, detail="Artículo de inventario no encontrado")
+
+    update_data = asset_in.model_dump(exclude_unset=True)
+    for field, value in update_data.items():
+        setattr(asset, field, value)
+
+    db.commit()
+    db.refresh(asset)
+    return asset
+
+
+@router.delete("/assets/{asset_id}")
+def delete_salon_asset(
+    asset_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin)
+):
+    asset = db.query(SalonAsset).filter(SalonAsset.id == asset_id).first()
+    if not asset:
+        raise HTTPException(status_code=404, detail="Artículo de inventario no encontrado")
+    db.delete(asset)
+    db.commit()
+    return {"message": f"Artículo '{asset.name}' eliminado"}
+
 
 @router.get("/{product_id}", response_model=ProductOut)
 def get_product(product_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_barber_or_admin)):

@@ -505,7 +505,12 @@ fun AppNavHost(
                 }
 
                 composable(Screen.Inventario.route) {
-                    InventarioScreen(repository = repository)
+                    InventarioScreen(
+                        repository = repository,
+                        networkClient = networkClient,
+                        tenantUrl = currentTenantUrl,
+                        isAdmin = isAdmin
+                    )
                 }
 
                 composable(Screen.Ventas.route) {

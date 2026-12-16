@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { Package, Plus, AlertTriangle, ArrowUpDown, Edit, Trash2 } from 'lucide-react';
+import { Package, Plus, AlertTriangle, ArrowUpDown, Edit, Trash2, Wrench } from 'lucide-react';
 import { api } from '../../api';
 import { Modal, ConfirmDialog } from '../../components/common/Modal';
+import { SalonAssetsSection } from '../components/SalonAssetsSection';
 
 export const InventoryTab = ({ user }) => {
+  const [activeSubTab, setActiveSubTab] = useState('stock'); // 'stock' | 'assets'
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [categoryFilter, setCategoryFilter] = useState(''); // '' | 'resale' | 'internal_supply'
   const [lowStockOnly, setLowStockOnly] = useState(false);
 
   // Create/Edit product modal
@@ -42,8 +43,7 @@ export const InventoryTab = ({ user }) => {
   const loadInventory = async () => {
     setLoading(true);
     try {
-      const params = {};
-      if (categoryFilter) params.category = categoryFilter;
+      const params = { category: 'resale' };
       if (lowStockOnly) params.low_stock_only = true;
       const [data, pubSettings] = await Promise.all([
         api.getInventory(params),
@@ -60,7 +60,7 @@ export const InventoryTab = ({ user }) => {
 
   useEffect(() => {
     loadInventory();
-  }, [categoryFilter, lowStockOnly]);
+  }, [lowStockOnly]);
 
   const handleOpenCreate = () => {
     setEditingItem(null);
@@ -172,43 +172,61 @@ export const InventoryTab = ({ user }) => {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-bold text-white font-heading">
-            Inventario, Insumos Internos y Productos de Reventa
+            Inventario & Stock
           </h2>
           <p className="text-xs text-slate-400 mt-0.5">
-            Control de stock de materiales de trabajo del salón y productos cosméticos al público con comisión.
+            Control de stock de productos para venta y registro de equipamiento físico del local.
           </p>
         </div>
 
-        {isAdmin && (
+        {isAdmin && activeSubTab === 'stock' && (
           <button
             onClick={handleOpenCreate}
             className="px-5 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold rounded-xl text-xs transition-all shadow-lg shadow-amber-500/20 flex items-center space-x-2"
           >
             <Plus className="w-4 h-4 text-slate-950" />
-            <span>Nuevo Producto o Insumo</span>
+            <span>Nuevo Producto</span>
           </button>
         )}
       </div>
 
-      {/* Filter Tabs & Low Stock Toggle */}
+      {/* Sub-tabs: Stock (por defecto) e Inventario del Local */}
+      <div className="flex items-center space-x-2 border-b border-slate-800 pb-3">
+        <button
+          type="button"
+          onClick={() => setActiveSubTab('stock')}
+          className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center space-x-2 ${
+            activeSubTab === 'stock'
+              ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
+              : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-white'
+          }`}
+        >
+          <Package className="w-4 h-4" />
+          <span>Stock de Productos</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveSubTab('assets')}
+          className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center space-x-2 ${
+            activeSubTab === 'assets'
+              ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
+              : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-white'
+          }`}
+        >
+          <Wrench className="w-4 h-4" />
+          <span>Inventario del Local</span>
+        </button>
+      </div>
+
+      {activeSubTab === 'assets' ? (
+        <SalonAssetsSection isAdmin={isAdmin} />
+      ) : (
+      <>
+      {/* Low Stock Toggle */}
       <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
-        <div className="flex space-x-2">
-          {[
-            { id: '', label: 'Todo el Inventario' },
-            { id: 'resale', label: 'Productos de Reventa' },
-            { id: 'internal_supply', label: 'Insumos Internos del Salón' }
-          ].map(c => (
-            <button
-              key={c.id}
-              onClick={() => setCategoryFilter(c.id)}
-              className={`px-3 py-1.5 rounded-lg font-semibold transition-colors ${
-                categoryFilter === c.id ? 'bg-amber-500 text-slate-950 font-bold' : 'bg-slate-950 text-slate-400 hover:text-white'
-              }`}
-            >
-              {c.label}
-            </button>
-          ))}
-        </div>
+        <span className="text-slate-300 font-semibold">
+          Productos disponibles en stock ({items.length})
+        </span>
 
         <label className="flex items-center space-x-2 cursor-pointer text-slate-300">
           <input
@@ -411,7 +429,7 @@ export const InventoryTab = ({ user }) => {
           )}
 
           <div>
-            <label className="block font-bold text-slate-300 mb-1">Nombre del Producto / Insumo *</label>
+            <label className="block font-bold text-slate-300 mb-1">Nombre del Producto *</label>
             <input
               type="text"
               required
@@ -422,17 +440,7 @@ export const InventoryTab = ({ user }) => {
             />
           </div>
 
-          <div>
-            <label className="block font-bold text-slate-300 mb-1">Categoría *</label>
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-white"
-            >
-              <option value="resale">📦 Producto de Reventa al Público (Cosméticos, Pomadas, Shampoos)</option>
-              <option value="internal_supply">✂️ Insumo Interno del Salón (Hojas de navaja, geles, cuelleros)</option>
-            </select>
-          </div>
+          <input type="hidden" value="resale" />
 
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -664,6 +672,8 @@ export const InventoryTab = ({ user }) => {
         isDanger={true}
         confirmText="Sí, Desactivar"
       />
+      </>
+      )}
     </div>
   );
 };

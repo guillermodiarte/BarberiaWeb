@@ -322,3 +322,23 @@ data class BackupCreateResponseDto(
     @SerializedName("size_bytes") val sizeBytes: Long,
     @SerializedName("files_count") val filesCount: Int? = null
 )
+
+data class SalonAssetDto(
+    val id: Int,
+    val name: String,
+    val category: String = "Equipamiento",
+    val quantity: Int = 1,
+    @SerializedName("serial_number") val serialNumber: String? = null,
+    @SerializedName("photo_url") val photoUrl: String? = null,
+    val notes: String? = null,
+    @SerializedName("created_at") val createdAt: String
+)
+
+data class SalonAssetCreateDto(
+    val name: String,
+    val category: String = "Equipamiento",
+    val quantity: Int = 1,
+    @SerializedName("serial_number") val serialNumber: String? = null,
+    @SerializedName("photo_url") val photoUrl: String? = null,
+    val notes: String? = null
+)

@@ -88,6 +88,22 @@ interface ApiService {
     @DELETE("api/inventory/{id}")
     suspend fun deleteProduct(@Path("id") id: Int): Response<Unit>
 
+    @GET("api/inventory/assets")
+    suspend fun getSalonAssets(): Response<List<SalonAssetDto>>
+
+    @Multipart
+    @POST("api/inventory/assets/upload-photo")
+    suspend fun uploadSalonAssetPhoto(@Part file: MultipartBody.Part): Response<UploadReceiptResponse>
+
+    @POST("api/inventory/assets")
+    suspend fun createSalonAsset(@Body asset: SalonAssetCreateDto): Response<SalonAssetDto>
+
+    @PUT("api/inventory/assets/{id}")
+    suspend fun updateSalonAsset(@Path("id") id: Int, @Body asset: SalonAssetCreateDto): Response<SalonAssetDto>
+
+    @DELETE("api/inventory/assets/{id}")
+    suspend fun deleteSalonAsset(@Path("id") id: Int): Response<Unit>
+
     // Ventas de Productos
     @GET("api/product-sales")
     suspend fun getProductSales(): Response<List<ProductSaleDto>>

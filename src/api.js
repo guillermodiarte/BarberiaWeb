@@ -139,6 +139,25 @@ export const api = {
       body: JSON.stringify({ quantity_change: quantityChange, reason })
     }),
   deleteProduct: (id) => apiRequest(`/inventory/${id}`, { method: 'DELETE' }),
+  getSalonAssets: () => apiRequest('/inventory/assets'),
+  createSalonAsset: (data) => apiRequest('/inventory/assets', { method: 'POST', body: JSON.stringify(data) }),
+  updateSalonAsset: (id, data) => apiRequest(`/inventory/assets/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteSalonAsset: (id) => apiRequest(`/inventory/assets/${id}`, { method: 'DELETE' }),
+  uploadSalonAssetPhoto: async (file) => {
+    const token = localStorage.getItem('barber_token');
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await fetch(`${API_BASE}/inventory/assets/upload-photo`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Error al subir foto');
+    }
+    return res.json();
+  },
 
   // Product Sales
   getProductSales: (params = {}) => {

@@ -90,6 +90,19 @@ class Product(Base):
     sales = relationship("ProductSale", back_populates="product")
 
 
+class SalonAsset(Base):
+    __tablename__ = "salon_assets"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(255), nullable=False)
+    category = Column(String(100), default="Equipamiento", nullable=False)
+    quantity = Column(Integer, default=1, nullable=False)
+    serial_number = Column(String(255), nullable=True)
+    photo_url = Column(String(500), nullable=True)
+    notes = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
 class ServiceRecord(Base):
     __tablename__ = "service_records"
 
