@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../api';
 import { Modal, ConfirmDialog } from '../../components/common/Modal';
+import { MonthYearPicker } from '../components/MonthYearPicker';
 
 const getCurrentMonthStr = () => {
   const now = new Date();
@@ -192,11 +193,9 @@ export const ExpensesTab = () => {
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <input
-              type="month"
+            <MonthYearPicker
               value={selectedMonth}
-              onChange={(e) => e.target.value && setSelectedMonth(e.target.value)}
-              className="bg-transparent text-white text-xs font-bold px-2 py-1 focus:outline-none [color-scheme:dark] cursor-pointer"
+              onChange={(val) => setSelectedMonth(val)}
             />
             <button
               type="button"

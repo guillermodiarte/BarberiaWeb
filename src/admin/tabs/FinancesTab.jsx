@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../api';
 import { Modal, ConfirmDialog } from '../../components/common/Modal';
+import { MonthYearPicker } from '../components/MonthYearPicker';
 
 const toYMD = (d) => {
   const year = d.getFullYear();
@@ -523,13 +524,37 @@ export const FinancesTab = ({ user }) => {
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <button
-              type="button"
-              onClick={() => setAnchorDate(new Date())}
-              className="px-2.5 py-1 text-xs font-bold text-amber-400 hover:text-amber-300"
-            >
-              Hoy
-            </button>
+            {periodType === 'month' ? (
+              <MonthYearPicker
+                value={`${anchorDate.getFullYear()}-${String(anchorDate.getMonth() + 1).padStart(2, '0')}`}
+                onChange={(val) => {
+                  const [y, m] = val.split('-').map(Number);
+                  setAnchorDate(new Date(y, m - 1, 1));
+                }}
+              />
+            ) : periodType === 'year' ? (
+              <span className="px-3 py-1 text-xs font-bold text-amber-400">
+                {anchorDate.getFullYear()}
+              </span>
+            ) : (
+              <label className="relative inline-flex items-center space-x-1.5 px-2.5 py-1 text-xs font-bold text-amber-400 hover:text-amber-300 hover:bg-slate-800/80 rounded-lg cursor-pointer transition-colors">
+                <Calendar className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {anchorDate.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                </span>
+                <input
+                  type="date"
+                  value={toYMD(anchorDate)}
+                  onChange={(e) => {
+                    if (!e.target.value) return;
+                    const [y, m, d] = e.target.value.split('-').map(Number);
+                    setAnchorDate(new Date(y, m - 1, d));
+                  }}
+                  onClick={(e) => { try { e.target.showPicker(); } catch (_) {} }}
+                  className="absolute inset-0 opacity-0 cursor-pointer [color-scheme:dark]"
+                />
+              </label>
+            )}
             <button
               type="button"
               onClick={() => setAnchorDate((d) => shiftAnchorDate(d, periodType, 1))}
