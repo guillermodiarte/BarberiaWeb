@@ -87,6 +87,7 @@ export const CutsTab = ({ user }) => {
   const [editSubmitting, setEditSubmitting] = useState(false);
 
   const isAdmin = user?.role === 'admin' || user?.role === 'superadmin';
+  const isSuperAdmin = user?.role === 'superadmin';
   const isLoyaltyEnabled = systemSettings.loyalty_program_enabled !== 'false';
 
   const loadData = async () => {
@@ -704,7 +705,7 @@ export const CutsTab = ({ user }) => {
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </button>
-                            {!r.is_settled && (
+                            {(!r.is_settled || isSuperAdmin) && (
                               <button
                                 onClick={() => setDeleteId(r.id)}
                                 className="p-1 text-slate-500 hover:text-rose-400 rounded-lg transition-colors"
@@ -824,7 +825,7 @@ export const CutsTab = ({ user }) => {
                           >
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
-                          {!r.is_settled && (
+                          {(!r.is_settled || isSuperAdmin) && (
                             <button
                               onClick={() => setDeleteId(r.id)}
                               className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-slate-800 rounded-lg transition-colors"

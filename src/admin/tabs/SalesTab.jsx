@@ -47,6 +47,7 @@ export const SalesTab = ({ user }) => {
   const [deleteId, setDeleteId] = useState(null);
 
   const isAdmin = user?.role === 'admin' || user?.role === 'superadmin';
+  const isSuperAdmin = user?.role === 'superadmin';
   const isLoyaltyEnabled = settings.loyalty_program_enabled !== 'false';
   const isRedemptionEnabled = isLoyaltyEnabled && settings.product_points_redemption_enabled === 'true';
   const pointsRequired = parseInt(settings.points_for_product_discount || '50', 10) || 50;
@@ -329,7 +330,7 @@ export const SalesTab = ({ user }) => {
                           <Share2 className="w-3 h-3" />
                           <span>WhatsApp</span>
                         </button>
-                        {isAdmin && !s.is_settled && (
+                        {(isSuperAdmin || (isAdmin && !s.is_settled)) && (
                           <button onClick={() => setDeleteId(s.id)} className="p-1 text-slate-400 hover:text-rose-400 rounded-lg">
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -396,7 +397,7 @@ export const SalesTab = ({ user }) => {
                       >
                         <Share2 className="w-4 h-4" />
                       </button>
-                      {isAdmin && !s.is_settled && (
+                      {(isSuperAdmin || (isAdmin && !s.is_settled)) && (
                         <button
                           onClick={() => setDeleteId(s.id)}
                           className="p-1.5 text-slate-400 hover:text-rose-400 hover:bg-slate-800 rounded-lg transition-colors"

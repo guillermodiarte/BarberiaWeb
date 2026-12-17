@@ -326,6 +326,8 @@ def record_product_sale_batch(
 def list_product_sales(
     barber_id: Optional[int] = None,
     is_settled: Optional[bool] = None,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
     limit: int = 100,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_barber_or_admin)
@@ -338,6 +340,19 @@ def list_product_sales(
 
     if is_settled is not None:
         query = query.filter(ProductSale.is_settled == is_settled)
+
+    if date_from:
+        try:
+            d_from = datetime.strptime(date_from, "%Y-%m-%d")
+            query = query.filter(ProductSale.created_at >= d_from)
+        except ValueError:
+            pass
+    if date_to:
+        try:
+            d_to = datetime.strptime(date_to, "%Y-%m-%d").replace(hour=23, minute=59, second=59, microsecond=999999)
+            query = query.filter(ProductSale.created_at <= d_to)
+        except ValueError:
+            pass
 
     sales = query.order_by(ProductSale.created_at.desc()).limit(limit).all()
     results = []
@@ -584,7 +599,7 @@ def delete_product_sale(
     sale = db.query(ProductSale).filter(ProductSale.id == sale_id).first()
     if not sale:
         raise HTTPException(status_code=404, detail="Venta no encontrada")
-    if sale.is_settled:
+    if sale.is_settled and admin.role != "superadmin":
         raise HTTPException(status_code=400, detail="No se puede anular una venta ya liquidada en cierre de caja")
 
     # Restore stock
