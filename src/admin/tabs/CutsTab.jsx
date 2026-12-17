@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../api';
 import { Modal, ConfirmDialog } from '../../components/common/Modal';
+import PhoneConflictModal from '../components/PhoneConflictModal';
 
 // Helper to get local date string YYYY-MM-DD
 const getTodayStr = () => {
@@ -59,6 +60,8 @@ export const CutsTab = ({ user }) => {
   const [submitting, setSubmitting] = useState(false);
   const [deleteId, setDeleteId] = useState(null);
   const [modalError, setModalError] = useState('');
+  const [phoneConflict, setPhoneConflict] = useState(null);
+  const [conflictLoading, setConflictLoading] = useState(false);
 
   // Receipt image upload (create + quick attach + viewer)
   const [receiptFile, setReceiptFile] = useState(null);
@@ -258,7 +261,15 @@ export const CutsTab = ({ user }) => {
       setReceiptPreview('');
       loadData();
     } catch (err) {
-      setModalError(err.message || 'Error al registrar corte');
+      if (err.status === 409 && err.detail?.code === 'PHONE_ALREADY_EXISTS') {
+        setPhoneConflict({
+          existingCustomer: err.detail.existing_customer,
+          message: err.detail.message || err.message,
+          pendingPayload: payload,
+        });
+      } else {
+        setModalError(err.message || 'Error al registrar corte');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -1665,6 +1676,32 @@ export const CutsTab = ({ user }) => {
         message="¿Estás seguro de que deseas eliminar este registro de corte? Si se otorgaron puntos de fidelización al cliente, serán revertidos automáticamente."
         isDanger={true}
         confirmText="Sí, Eliminar"
+      />
+
+      <PhoneConflictModal
+        conflict={phoneConflict}
+        loading={conflictLoading}
+        onReassign={async () => {
+          if (!phoneConflict) return;
+          setConflictLoading(true);
+          try {
+            await api.createServiceRecord({
+              ...phoneConflict.pendingPayload,
+              reassign_phone: true,
+            });
+            setPhoneConflict(null);
+            setIsModalOpen(false);
+            setReceiptFile(null);
+            setReceiptPreview('');
+            loadData();
+          } catch (err) {
+            setModalError(err.message || 'Error al reasignar teléfono y registrar corte');
+            setPhoneConflict(null);
+          } finally {
+            setConflictLoading(false);
+          }
+        }}
+        onEditPhone={() => setPhoneConflict(null)}
       />
     </div>
   );
