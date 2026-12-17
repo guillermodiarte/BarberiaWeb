@@ -835,7 +835,7 @@ export const CutsTab = ({ user }) => {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         title="Registrar Nuevo Corte / Servicio"
-        maxWidth="max-w-xl"
+        maxWidth="max-w-4xl"
       >
         <form onSubmit={handleCreateRecord} className="space-y-4 text-sm">
           {modalError && (
@@ -845,6 +845,9 @@ export const CutsTab = ({ user }) => {
             </div>
           )}
 
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+          {/* COLUMNA IZQUIERDA: Servicio, Barbero y Cliente */}
+          <div className="space-y-4">
           {/* Service picker */}
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
@@ -958,6 +961,22 @@ export const CutsTab = ({ user }) => {
                   </div>
                 </div>
 
+                {(!selectedCustomer.phone || selectedCustomer.phone.trim() === '' || selectedCustomer.phone.trim().toUpperCase() === 'S/T') && (
+                  <div className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl space-y-1.5">
+                    <label className="block text-[11px] font-bold text-rose-300">
+                      Este cliente no tiene teléfono registrado. Ingresá su número *:
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      placeholder="Ej. 351 314-6924"
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      className="w-full bg-slate-900 border border-rose-500/40 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-amber-500"
+                    />
+                  </div>
+                )}
+
                 {/* Free cut redemption card (Both Barber and Admin see this if customer has enough points) */}
                 {selectedCustomer.loyalty_points >= pointsForFreeCut && (
                   <div className={`p-3.5 rounded-xl border transition-all ${
@@ -1039,7 +1058,8 @@ export const CutsTab = ({ user }) => {
                         onClick={() => {
                           setSelectedCustomer(c);
                           setCustomerName(c.full_name);
-                          setCustomerPhone(c.phone);
+                          const hasValidPhone = c.phone && c.phone.trim() !== '' && c.phone.trim().toUpperCase() !== 'S/T';
+                          setCustomerPhone(hasValidPhone ? c.phone : '');
                           setCustomerDni(c.dni || '');
                           setCustomerSearchResults([]);
                           setCustomerSearchQuery('');
@@ -1160,7 +1180,10 @@ export const CutsTab = ({ user }) => {
             )}
           </div>
           )}
+          </div>
 
+          {/* COLUMNA DERECHA: Pago, Precio, Comprobante y Resumen */}
+          <div className="space-y-4">
           {/* Unified Payment Selector (Only if not free cut) */}
           {!redeemFreeCut ? (
             <div>
@@ -1326,8 +1349,10 @@ export const CutsTab = ({ user }) => {
               </div>
             )}
           </div>
+          </div>
+          </div>
 
-          <div className="flex justify-end space-x-3 pt-3">
+          <div className="flex justify-end space-x-3 pt-2 border-t border-slate-800/80">
             <button
               type="button"
               onClick={() => setIsModalOpen(false)}
