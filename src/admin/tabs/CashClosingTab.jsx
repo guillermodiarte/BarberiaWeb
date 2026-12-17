@@ -46,6 +46,7 @@ export const CashClosingTab = ({ user }) => {
   const [history, setHistory] = useState([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [historyFilter, setHistoryFilter] = useState('all'); // 'all' | 'global' | 'barber_shift'
+  const [historyBarberId, setHistoryBarberId] = useState('');
   const [selectedClosing, setSelectedClosing] = useState(null);
   const [selectedClosingReport, setSelectedClosingReport] = useState(null);
   const [loadingReport, setLoadingReport] = useState(false);
@@ -93,7 +94,8 @@ export const CashClosingTab = ({ user }) => {
     setLoadingHistory(true);
     try {
       const filterType = historyFilter === 'all' ? null : historyFilter;
-      const hist = await api.getCashClosingHistory(filterType);
+      const bId = historyBarberId ? parseInt(historyBarberId, 10) : null;
+      const hist = await api.getCashClosingHistory(filterType, bId);
       setHistory(hist || []);
     } catch (err) {
       console.error('Error cargando historial de cierres:', err);
@@ -112,7 +114,7 @@ export const CashClosingTab = ({ user }) => {
     } else if (activeView === 'history') {
       loadHistory();
     }
-  }, [activeView, startDate, endDate, historyFilter]);
+  }, [activeView, startDate, endDate, historyFilter, historyBarberId]);
 
   const handlePeriodQuickSelect = (type) => {
     setPeriodType(type);
@@ -417,30 +419,58 @@ export const CashClosingTab = ({ user }) => {
                         </span>
                         <div className="flex flex-wrap gap-2">
                           {b.shifts_closed_today.map((s) => (
-                            <span key={s.id} className="bg-slate-900 border border-slate-800 px-2 py-0.5 rounded text-slate-300">
-                              🕒 {s.time_str} hs · Bruto: ${s.total_gross.toLocaleString('es-AR')} · Com.: ${s.barber_payout.toLocaleString('es-AR')}
-                            </span>
+                            <button
+                              key={s.id}
+                              type="button"
+                              onClick={() => handleOpenClosingDetail({
+                                id: s.id,
+                                closing_type: 'barber_shift',
+                                barber_name: b.barber_name,
+                                total_gross_revenue: s.total_gross,
+                                total_cash_drawer: 0,
+                                total_barber_payouts: s.barber_payout,
+                                net_admin_profit: Math.max(0, s.total_gross - s.barber_payout),
+                                notes: null,
+                              })}
+                              className="bg-slate-900 hover:bg-slate-800 border border-slate-700 px-2.5 py-1 rounded-lg text-slate-200 transition-colors cursor-pointer"
+                              title="Ver resumen y PDF de esta liquidación"
+                            >
+                              🕒 {s.time_str} hs · Bruto: ${s.total_gross.toLocaleString('es-AR')} · Com.: ${s.barber_payout.toLocaleString('es-AR')} · <span className="text-amber-400 font-bold">Ver PDF</span>
+                            </button>
                           ))}
                         </div>
                       </div>
                     )}
 
                     {/* Botón de Acción para Liquidar Turno */}
-                    <div className="pt-2 border-t border-slate-800/70 flex items-center justify-between">
+                    <div className="pt-2 border-t border-slate-800/70 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                       {hasPending ? (
                         <button
                           onClick={() => handleOpenShiftModal(b)}
-                          className="w-full py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-extrabold rounded-xl text-xs transition-all shadow-md shadow-amber-500/20 active:scale-[0.98] flex items-center justify-center space-x-2"
+                          className="flex-1 py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-extrabold rounded-xl text-xs transition-all shadow-md shadow-amber-500/20 active:scale-[0.98] flex items-center justify-center space-x-2"
                         >
                           <Clock className="w-4 h-4 text-slate-950" />
                           <span>Liquidar y Cerrar Turno de {b.barber_name}</span>
                         </button>
                       ) : (
-                        <div className="w-full text-center py-2 text-slate-500 font-semibold text-xs flex items-center justify-center space-x-1.5">
+                        <div className="flex-1 text-center py-2 text-slate-500 font-semibold text-xs flex items-center justify-center space-x-1.5">
                           <CheckCircle2 className="w-4 h-4 text-emerald-500/60" />
                           <span>Sin cortes pendientes · Turno al día</span>
                         </div>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHistoryBarberId(String(b.barber_id));
+                          setHistoryFilter('barber_shift');
+                          setActiveView('history');
+                        }}
+                        className="px-3.5 py-2.5 bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 hover:text-amber-300 font-bold rounded-xl text-xs transition-colors flex items-center justify-center space-x-1.5 shrink-0"
+                        title={`Ver todos los resúmenes y PDFs de ${b.barber_name}`}
+                      >
+                        <History className="w-3.5 h-3.5 text-amber-400" />
+                        <span>Resúmenes</span>
+                      </button>
                     </div>
                   </div>
                 );
@@ -642,38 +672,54 @@ export const CashClosingTab = ({ user }) => {
       {/* ========================================================= */}
       {activeView === 'history' && (
         <div className="bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xl space-y-5">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
             <h3 className="text-lg font-bold text-white font-heading flex items-center space-x-2">
               <History className="w-5 h-5 text-amber-400" />
-              <span>Historial de Cierres Ejecutados</span>
+              <span>Historial de Cierres y Liquidaciones</span>
             </h3>
 
-            {/* Filter: all / global / barber_shift */}
-            <div className="flex items-center gap-1.5 bg-slate-950 border border-slate-800 p-1 rounded-xl text-xs">
-              <button
-                onClick={() => setHistoryFilter('all')}
-                className={`px-3 py-1 rounded-lg font-semibold transition-colors ${
-                  historyFilter === 'all' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'
-                }`}
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Filtro por Barbero */}
+              <select
+                value={historyBarberId}
+                onChange={(e) => setHistoryBarberId(e.target.value)}
+                className="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500"
               >
-                Todos
-              </button>
-              <button
-                onClick={() => setHistoryFilter('barber_shift')}
-                className={`px-3 py-1 rounded-lg font-semibold transition-colors ${
-                  historyFilter === 'barber_shift' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                Turnos de Barberos
-              </button>
-              <button
-                onClick={() => setHistoryFilter('global')}
-                className={`px-3 py-1 rounded-lg font-semibold transition-colors ${
-                  historyFilter === 'global' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                Cierres Globales
-              </button>
+                <option value="">Todos los barberos</option>
+                {barbersStatus.map((b) => (
+                  <option key={b.barber_id} value={String(b.barber_id)}>
+                    {b.barber_name}
+                  </option>
+                ))}
+              </select>
+
+              {/* Filter: all / global / barber_shift */}
+              <div className="flex items-center gap-1.5 bg-slate-950 border border-slate-800 p-1 rounded-xl text-xs">
+                <button
+                  onClick={() => setHistoryFilter('all')}
+                  className={`px-3 py-1 rounded-lg font-semibold transition-colors ${
+                    historyFilter === 'all' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Todos
+                </button>
+                <button
+                  onClick={() => setHistoryFilter('barber_shift')}
+                  className={`px-3 py-1 rounded-lg font-semibold transition-colors ${
+                    historyFilter === 'barber_shift' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Turnos de Barberos
+                </button>
+                <button
+                  onClick={() => setHistoryFilter('global')}
+                  className={`px-3 py-1 rounded-lg font-semibold transition-colors ${
+                    historyFilter === 'global' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Cierres Globales
+                </button>
+              </div>
             </div>
           </div>
 

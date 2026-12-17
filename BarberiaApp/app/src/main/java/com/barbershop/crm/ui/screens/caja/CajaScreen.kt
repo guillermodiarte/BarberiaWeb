@@ -2,6 +2,7 @@ package com.barbershop.crm.ui.screens.caja
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -65,7 +66,16 @@ fun CajaScreen(
     val isAdminUser = role == "admin" || role == "superadmin"
 
     var closingsHistory by remember { mutableStateOf<List<CashClosingHistoryDto>>(emptyList()) }
+    var selectedBarberHistoryFilter by remember { mutableStateOf<String?>(null) }
     var selectedReport by remember { mutableStateOf<CashClosingReportDto?>(null) }
+
+    val barberNamesInHistory = remember(closingsHistory) {
+        closingsHistory.mapNotNull { it.barberName }.distinct().sorted()
+    }
+    val filteredHistory = remember(closingsHistory, selectedBarberHistoryFilter) {
+        if (selectedBarberHistoryFilter == null) closingsHistory
+        else closingsHistory.filter { it.barberName == selectedBarberHistoryFilter }
+    }
 
     LaunchedEffect(isAdminUser) {
         if (isAdminUser && networkClient != null) {
@@ -344,15 +354,41 @@ fun CajaScreen(
 
         if (isAdminUser && closingsHistory.isNotEmpty()) {
             item {
-                Text(
-                    text = "Historial de Liquidaciones (Ver / PDF)",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = Amber400,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Historial de Liquidaciones (Ver / PDF)",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Amber400,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                    if (barberNamesInHistory.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            FilterChip(
+                                selected = selectedBarberHistoryFilter == null,
+                                onClick = { selectedBarberHistoryFilter = null },
+                                label = { Text("Todos") }
+                            )
+                            barberNamesInHistory.forEach { bName ->
+                                FilterChip(
+                                    selected = selectedBarberHistoryFilter == bName,
+                                    onClick = {
+                                        selectedBarberHistoryFilter =
+                                            if (selectedBarberHistoryFilter == bName) null else bName
+                                    },
+                                    label = { Text(bName) }
+                                )
+                            }
+                        }
+                    }
+                }
             }
-            items(closingsHistory.take(15), key = { it.id }) { c ->
+            items(filteredHistory.take(30), key = { it.id }) { c ->
                 Card(
                     colors = CardDefaults.cardColors(containerColor = Slate900),
                     shape = RoundedCornerShape(12.dp),
