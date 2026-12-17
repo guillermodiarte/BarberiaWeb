@@ -214,6 +214,7 @@ export const CutsTab = ({ user }) => {
 
     setSubmitting(true);
     setModalError('');
+    let payload = null;
     try {
       let finalCollectedBy = 'admin';
       let finalPaymentMethod = 'transfer_shop';
@@ -240,7 +241,7 @@ export const CutsTab = ({ user }) => {
         }
       }
 
-      const payload = {
+      payload = {
         service_id: parseInt(serviceId),
         barber_id: parseInt(barberId),
         customer_id: selectedCustomer ? selectedCustomer.id : null,
