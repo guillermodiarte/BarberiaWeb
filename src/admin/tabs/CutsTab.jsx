@@ -228,7 +228,7 @@ export const CutsTab = ({ user }) => {
       }
 
       let uploadedReceiptUrl = null;
-      if (receiptFile) {
+      if (receiptFile && !redeemFreeCut && paymentOption !== 'cash') {
         const uploadRes = await api.uploadCutReceipt(receiptFile);
         if (uploadRes && uploadRes.url) {
           uploadedReceiptUrl = uploadRes.url;
@@ -1273,7 +1273,8 @@ export const CutsTab = ({ user }) => {
             </div>
           )}
 
-          {/* Foto / Comprobante de Pago (Opcional) */}
+          {/* Foto / Comprobante de Pago (Opcional - solo transferencias) */}
+          {!redeemFreeCut && paymentOption !== 'cash' && (
           <div className="p-3.5 bg-slate-950 border border-slate-800 rounded-xl space-y-2">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center space-x-1.5">
@@ -1315,6 +1316,7 @@ export const CutsTab = ({ user }) => {
               </label>
             )}
           </div>
+          )}
 
           {/* Real-time Calculation Preview Card */}
           <div className="p-4 bg-amber-500/10 border border-amber-500/30 rounded-xl space-y-1.5 text-xs">

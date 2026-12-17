@@ -430,12 +430,13 @@ fun NuevoCorteScreen(
                 shape = RoundedCornerShape(12.dp)
             )
 
-            // COMPROBANTE / FOTO OPCIONAL
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Slate900),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            // COMPROBANTE / FOTO OPCIONAL (SOLO TRANSFERENCIAS)
+            if (paymentMethod != "cash") {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Slate900),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -519,6 +520,7 @@ fun NuevoCorteScreen(
                     }
                 }
             }
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -563,7 +565,7 @@ fun NuevoCorteScreen(
                             collectedBy = if (paymentMethod == "transfer_barber") "barber" else "admin",
                             paymentMethod = paymentMethod,
                             notes = notes.ifBlank { null },
-                            localReceiptPath = selectedReceiptFile?.absolutePath,
+                            localReceiptPath = if (paymentMethod != "cash") selectedReceiptFile?.absolutePath else null,
                             reassignPhone = false
                         )
 
@@ -630,7 +632,7 @@ fun NuevoCorteScreen(
                                 collectedBy = if (paymentMethod == "transfer_barber") "barber" else "admin",
                                 paymentMethod = paymentMethod,
                                 notes = notes.ifBlank { null },
-                                localReceiptPath = selectedReceiptFile?.absolutePath,
+                                localReceiptPath = if (paymentMethod != "cash") selectedReceiptFile?.absolutePath else null,
                                 reassignPhone = true
                             )
                             submitting = false
