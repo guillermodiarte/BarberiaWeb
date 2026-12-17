@@ -5,23 +5,31 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.barbershop.crm.core.database.entities.ServiceRecordEntity
+import com.barbershop.crm.core.network.NetworkClient
 import com.barbershop.crm.core.session.SessionManager
+import com.barbershop.crm.core.utils.ClosingPdfUtils
 import com.barbershop.crm.core.utils.formatPrice
+import com.barbershop.crm.data.models.CashClosingHistoryDto
+import com.barbershop.crm.data.models.CashClosingReportDto
 import com.barbershop.crm.data.repository.BarberRepository
 import com.barbershop.crm.ui.screens.dashboard.MetricCard
 import com.barbershop.crm.ui.theme.*
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -41,16 +49,35 @@ private fun formatShortDateTime(raw: String): String {
 @Composable
 fun CajaScreen(
     repository: BarberRepository,
-    sessionManager: SessionManager? = null
+    sessionManager: SessionManager? = null,
+    networkClient: NetworkClient? = null
 ) {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val allRecords by repository.getLocalRecords().collectAsState(initial = emptyList())
     val activeRecords by repository.getActiveShiftRecords().collectAsState(initial = emptyList())
     val settledRecords = remember(allRecords) { allRecords.filter { it.isSettled } }
 
     val role by (sessionManager?.roleFlow?.collectAsState(initial = "barber") ?: remember { mutableStateOf("barber") })
+    val salonName by (sessionManager?.salonNameFlow?.collectAsState(initial = SessionManager.DEFAULT_SALON_NAME) ?: remember { mutableStateOf(SessionManager.DEFAULT_SALON_NAME) })
     val paymentScheme by (sessionManager?.paymentSchemeFlow?.collectAsState(initial = "commission") ?: remember { mutableStateOf("commission") })
     val commissionPct by (sessionManager?.commissionPercentageFlow?.collectAsState(initial = 50.0) ?: remember { mutableStateOf(50.0) })
     val isAdminUser = role == "admin" || role == "superadmin"
+
+    var closingsHistory by remember { mutableStateOf<List<CashClosingHistoryDto>>(emptyList()) }
+    var selectedReport by remember { mutableStateOf<CashClosingReportDto?>(null) }
+
+    LaunchedEffect(isAdminUser) {
+        if (isAdminUser && networkClient != null) {
+            try {
+                val resp = networkClient.getApiService().getCashClosingHistory()
+                if (resp.isSuccessful && resp.body() != null) {
+                    closingsHistory = resp.body()!!
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
 
     fun computeBarberShare(list: List<ServiceRecordEntity>): Double {
         return list.sumOf { rec ->
@@ -314,5 +341,136 @@ fun CajaScreen(
                 }
             }
         }
+
+        if (isAdminUser && closingsHistory.isNotEmpty()) {
+            item {
+                Text(
+                    text = "Historial de Liquidaciones (Ver / PDF)",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Amber400,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+            items(closingsHistory.take(15), key = { it.id }) { c ->
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Slate900),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (c.closingType == "barber_shift") "Turno: ${c.barberName ?: "Barbero"}" else "Cierre Global",
+                                color = Slate50,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Text(
+                                text = "Bruto: ${formatPrice(c.totalGrossRevenue)} · Barbero: ${formatPrice(c.totalBarberPayouts)} · Dueño: ${formatPrice(c.netAdminProfit)}",
+                                color = Slate400,
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                        TextButton(onClick = {
+                            val client = networkClient ?: return@TextButton
+                            coroutineScope.launch {
+                                val resp = client.getApiService().getCashClosingReport(c.id)
+                                if (resp.isSuccessful && resp.body() != null) {
+                                    selectedReport = resp.body()
+                                }
+                            }
+                        }) {
+                            Icon(Icons.Default.PictureAsPdf, contentDescription = null, tint = Amber400, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Ver / PDF", color = Amber400, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (selectedReport != null) {
+        val report = selectedReport!!
+        AlertDialog(
+            onDismissRequest = { selectedReport = null },
+            containerColor = Slate900,
+            title = {
+                Text(
+                    text = "Liquidación #${report.id} (${if (report.closingType == "barber_shift") report.barberName ?: "Barbero" else "Global"})",
+                    color = Slate50,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Bruto: ${formatPrice(report.totalGrossRevenue)} | Barberos: ${formatPrice(report.totalBarberPayouts)} | Dueño: ${formatPrice(report.netAdminProfit)}",
+                        color = Emerald500,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    report.barberSummaries.forEach { bs ->
+                        Card(colors = CardDefaults.cardColors(containerColor = Slate950)) {
+                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(bs.barberName, color = Slate50, fontWeight = FontWeight.Bold)
+                                Text(bs.summaryText.ifBlank { "Ganó: ${formatPrice(bs.totalBarberEarnings)}" }, color = Amber400, style = MaterialTheme.typography.labelSmall)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(onClick = {
+                                        val uri = ClosingPdfUtils.generateBarberPdf(context, report, bs, salonName)
+                                        if (uri != null) ClosingPdfUtils.sharePdf(context, uri, "Liquidación ${bs.barberName}")
+                                    }) {
+                                        Text("PDF Barbero / WA", color = Amber400, fontSize = 11.sp)
+                                    }
+                                    OutlinedButton(onClick = {
+                                        val uri = ClosingPdfUtils.generateOwnerPdf(context, report, salonName)
+                                        if (uri != null) ClosingPdfUtils.sharePdf(context, uri, "Reporte Dueño #${report.id}")
+                                    }) {
+                                        Text("PDF Dueño", color = Cyan400, fontSize = 11.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (report.barberSummaries.isEmpty()) {
+                        OutlinedButton(onClick = {
+                            val uri = ClosingPdfUtils.generateOwnerPdf(context, report, salonName)
+                            if (uri != null) ClosingPdfUtils.sharePdf(context, uri, "Reporte Dueño #${report.id}")
+                        }) {
+                            Text("Exportar PDF Dueño", color = Cyan400)
+                        }
+                    }
+
+                    Text("Cortes (${report.services.size}):", color = Slate300, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                    report.services.forEach { s ->
+                        Text(
+                            text = "• ${s.serviceName} (${s.barberName}): ${formatPrice(s.price)} · Barbero ${formatPrice(s.barberEarnings)} · Dueño ${formatPrice(s.shopEarnings)}",
+                            color = Slate400,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { selectedReport = null }) {
+                    Text("Cerrar", color = Amber400)
+                }
+            }
+        )
     }
 }

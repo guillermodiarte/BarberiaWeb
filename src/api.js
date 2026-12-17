@@ -226,6 +226,7 @@ export const api = {
     return apiRequest(`/cash-closing/history${qs ? `?${qs}` : ''}`);
   },
   getCashClosingDetail: (id) => apiRequest(`/cash-closing/${id}`),
+  getCashClosingReport: (id) => apiRequest(`/cash-closing/${id}/report`),
 
   // Customers & Loyalty
   getCustomers: (search = '') => apiRequest(`/customers?search=${encodeURIComponent(search)}`),

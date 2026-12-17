@@ -289,11 +289,78 @@ data class BarberStatusDto(
 
 data class CashClosingHistoryDto(
     val id: Int,
+    @SerializedName("closing_type") val closingType: String = "global",
+    @SerializedName("barber_name") val barberName: String? = null,
     @SerializedName("period_type") val periodType: String,
-    @SerializedName("closing_date") val closingDate: String,
+    @SerializedName("created_at") val createdAt: String? = null,
     @SerializedName("total_gross_revenue") val totalGrossRevenue: Double,
+    @SerializedName("total_barber_payouts") val totalBarberPayouts: Double = 0.0,
     @SerializedName("net_admin_profit") val netAdminProfit: Double,
-    @SerializedName("closed_by_name") val closedByName: String?
+    @SerializedName("closed_by_name") val closedByName: String?,
+    val notes: String? = null
+)
+
+data class ClosingBarberSummaryDto(
+    @SerializedName("barber_id") val barberId: Int,
+    @SerializedName("barber_name") val barberName: String,
+    @SerializedName("barber_phone") val barberPhone: String? = null,
+    @SerializedName("cuts_count") val cutsCount: Int = 0,
+    @SerializedName("cuts_gross") val cutsGross: Double = 0.0,
+    @SerializedName("cuts_barber_earnings") val cutsBarberEarnings: Double = 0.0,
+    @SerializedName("cuts_shop_earnings") val cutsShopEarnings: Double = 0.0,
+    @SerializedName("sales_count") val salesCount: Int = 0,
+    @SerializedName("sales_gross") val salesGross: Double = 0.0,
+    @SerializedName("sales_barber_commission") val salesBarberCommission: Double = 0.0,
+    @SerializedName("sales_shop_earnings") val salesShopEarnings: Double = 0.0,
+    @SerializedName("money_held_by_barber") val moneyHeldByBarber: Double = 0.0,
+    @SerializedName("total_barber_earnings") val totalBarberEarnings: Double = 0.0,
+    @SerializedName("net_debt_amount") val netDebtAmount: Double = 0.0,
+    val debtor: String = "even",
+    @SerializedName("summary_text") val summaryText: String = ""
+)
+
+data class ClosingServiceItemDto(
+    val id: Int,
+    @SerializedName("created_at") val createdAt: String? = null,
+    @SerializedName("barber_id") val barberId: Int,
+    @SerializedName("barber_name") val barberName: String,
+    @SerializedName("service_name") val serviceName: String,
+    @SerializedName("customer_name") val customerName: String? = null,
+    @SerializedName("payment_method") val paymentMethod: String,
+    val price: Double,
+    @SerializedName("barber_earnings") val barberEarnings: Double,
+    @SerializedName("shop_earnings") val shopEarnings: Double
+)
+
+data class ClosingSaleItemDto(
+    val id: Int,
+    @SerializedName("created_at") val createdAt: String? = null,
+    @SerializedName("barber_id") val barberId: Int? = null,
+    @SerializedName("barber_name") val barberName: String,
+    @SerializedName("product_name") val productName: String,
+    val quantity: Int = 1,
+    @SerializedName("total_amount") val totalAmount: Double,
+    @SerializedName("barber_commission_amount") val barberCommissionAmount: Double,
+    @SerializedName("shop_earnings") val shopEarnings: Double
+)
+
+data class CashClosingReportDto(
+    val id: Int,
+    @SerializedName("closing_type") val closingType: String,
+    @SerializedName("barber_id") val barberId: Int? = null,
+    @SerializedName("barber_name") val barberName: String? = null,
+    @SerializedName("closed_by_name") val closedByName: String? = null,
+    @SerializedName("period_type") val periodType: String,
+    @SerializedName("created_at") val createdAt: String? = null,
+    @SerializedName("total_cash_drawer") val totalCashDrawer: Double = 0.0,
+    @SerializedName("total_digital_shop") val totalDigitalShop: Double = 0.0,
+    @SerializedName("total_gross_revenue") val totalGrossRevenue: Double = 0.0,
+    @SerializedName("total_barber_payouts") val totalBarberPayouts: Double = 0.0,
+    @SerializedName("net_admin_profit") val netAdminProfit: Double = 0.0,
+    val notes: String? = null,
+    @SerializedName("barber_summaries") val barberSummaries: List<ClosingBarberSummaryDto> = emptyList(),
+    val services: List<ClosingServiceItemDto> = emptyList(),
+    val sales: List<ClosingSaleItemDto> = emptyList()
 )
 
 data class SettingDto(

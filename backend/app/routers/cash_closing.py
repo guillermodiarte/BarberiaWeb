@@ -433,6 +433,103 @@ def get_closing_detail(
     return item
 
 
+@router.get("/{closing_id}/report")
+def get_closing_full_report(
+    closing_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin)
+):
+    c = db.query(CashClosing).filter(CashClosing.id == closing_id).first()
+    if not c:
+        raise HTTPException(status_code=404, detail="Cierre de caja no encontrado")
+
+    details = {}
+    if c.details_json:
+        try:
+            details = json.loads(c.details_json)
+        except Exception:
+            details = {}
+
+    services = (
+        db.query(ServiceRecord)
+        .filter(ServiceRecord.settlement_id == closing_id)
+        .order_by(ServiceRecord.created_at.asc(), ServiceRecord.id.asc())
+        .all()
+    )
+    sales = (
+        db.query(ProductSale)
+        .filter(ProductSale.settlement_id == closing_id)
+        .order_by(ProductSale.created_at.asc(), ProductSale.id.asc())
+        .all()
+    )
+
+    phones_by_id = {u.id: u.phone for u in db.query(User).all()}
+
+    service_items = [
+        {
+            "id": s.id,
+            "created_at": s.created_at.isoformat() if s.created_at else None,
+            "barber_id": s.barber_id,
+            "barber_name": s.barber.full_name if s.barber else "Barbero",
+            "service_name": s.service.name if s.service else "Servicio",
+            "customer_name": s.customer.full_name if s.customer else "Cliente ocasional",
+            "payment_method": s.payment_method,
+            "collected_by": s.collected_by,
+            "price": s.price,
+            "barber_earnings": s.barber_earnings,
+            "shop_earnings": s.shop_earnings,
+        }
+        for s in services
+    ]
+
+    sale_items = [
+        {
+            "id": sl.id,
+            "created_at": sl.created_at.isoformat() if sl.created_at else None,
+            "barber_id": sl.barber_id,
+            "barber_name": sl.barber.full_name if sl.barber else "Salón",
+            "product_name": sl.product.name if sl.product else "Producto",
+            "quantity": sl.quantity,
+            "payment_method": sl.payment_method,
+            "collected_by": sl.collected_by,
+            "total_amount": sl.total_amount,
+            "barber_commission_amount": sl.barber_commission_amount,
+            "shop_earnings": sl.shop_earnings,
+        }
+        for sl in sales
+    ]
+
+    barber_summaries = details.get("barber_summaries") or []
+    for bs in barber_summaries:
+        b_id = bs.get("barber_id")
+        if b_id in phones_by_id and not bs.get("barber_phone"):
+            bs["barber_phone"] = phones_by_id[b_id]
+
+    return {
+        "id": c.id,
+        "closing_type": c.closing_type,
+        "barber_id": c.barber_id,
+        "barber_name": c.barber.full_name if c.barber else None,
+        "closed_by_name": c.closed_by.full_name if c.closed_by else "Admin",
+        "period_type": c.period_type,
+        "created_at": c.created_at.isoformat() if c.created_at else None,
+        "start_date": c.start_date.isoformat() if c.start_date else None,
+        "end_date": c.end_date.isoformat() if c.end_date else None,
+        "total_cash_drawer": c.total_cash_drawer,
+        "total_digital_shop": c.total_digital_shop,
+        "total_digital_barber": c.total_digital_barber,
+        "total_gross_revenue": c.total_gross_revenue,
+        "total_barber_payouts": c.total_barber_payouts,
+        "total_fixed_expenses": c.total_fixed_expenses,
+        "total_variable_expenses": c.total_variable_expenses,
+        "net_admin_profit": c.net_admin_profit,
+        "notes": c.notes,
+        "barber_summaries": barber_summaries,
+        "services": service_items,
+        "sales": sale_items,
+    }
+
+
 def _month_closing_date(year: int, month: int, target_day: int) -> date:
     last_dom = calendar.monthrange(year, month)[1]
     day_num = last_dom if (target_day <= 0 or target_day > last_dom) else target_day

@@ -179,6 +179,9 @@ interface ApiService {
     @GET("api/cash-closing/history")
     suspend fun getCashClosingHistory(): Response<List<CashClosingHistoryDto>>
 
+    @GET("api/cash-closing/{id}/report")
+    suspend fun getCashClosingReport(@Path("id") id: Int): Response<CashClosingReportDto>
+
     // Configuración del Sistema (no estética)
     @GET("api/settings")
     suspend fun getSettings(): Response<List<SettingDto>>

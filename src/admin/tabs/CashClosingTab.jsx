@@ -2,10 +2,16 @@ import React, { useState, useEffect } from 'react';
 import { 
   Wallet, DollarSign, ArrowDownRight, ArrowUpRight, CheckCircle2, 
   Calendar, History, Eye, AlertCircle, FileText, TrendingUp, Users,
-  Clock, Scissors, ShoppingBag, ShieldCheck, RefreshCw
+  Clock, Scissors, ShoppingBag, ShieldCheck, RefreshCw, Printer, MessageCircle
 } from 'lucide-react';
 import { api } from '../../api';
 import { Modal, ConfirmDialog } from '../../components/common/Modal';
+import { useTheme } from '../../context/ThemeContext';
+import {
+  exportBarberSettlementPdf,
+  exportOwnerClosingPdf,
+  buildWhatsAppSettlementUrl
+} from '../../utils/closingPdf';
 
 const FREQUENCY_LABELS = {
   daily: 'Por Día / Turno',
@@ -15,6 +21,7 @@ const FREQUENCY_LABELS = {
 };
 
 export const CashClosingTab = ({ user }) => {
+  const { barbershopName } = useTheme();
   // Main view navigation: 'shifts' | 'global' | 'history'
   const [activeView, setActiveView] = useState('shifts');
 
@@ -40,6 +47,22 @@ export const CashClosingTab = ({ user }) => {
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [historyFilter, setHistoryFilter] = useState('all'); // 'all' | 'global' | 'barber_shift'
   const [selectedClosing, setSelectedClosing] = useState(null);
+  const [selectedClosingReport, setSelectedClosingReport] = useState(null);
+  const [loadingReport, setLoadingReport] = useState(false);
+
+  const handleOpenClosingDetail = async (closingObj) => {
+    setSelectedClosing(closingObj);
+    setSelectedClosingReport(null);
+    setLoadingReport(true);
+    try {
+      const report = await api.getCashClosingReport(closingObj.id);
+      setSelectedClosingReport(report);
+    } catch (err) {
+      console.error('Error cargando reporte de cierre:', err);
+    } finally {
+      setLoadingReport(false);
+    }
+  };
 
   // --- Loaders ---
   const loadBarbersStatus = async () => {
@@ -136,12 +159,15 @@ export const CashClosingTab = ({ user }) => {
         notes: shiftNotes || null
       };
 
-      await api.closeCashRegister(payload);
+      const createdClosing = await api.closeCashRegister(payload);
       setSelectedBarberForShift(null);
       setShiftNotes('');
       // Reload shifts & history
       await loadBarbersStatus();
       if (activeView === 'history') loadHistory();
+      if (createdClosing?.id) {
+        await handleOpenClosingDetail(createdClosing);
+      }
     } catch (err) {
       alert(err.message || 'Error al ejecutar cierre de turno del barbero');
     } finally {
@@ -703,11 +729,11 @@ export const CashClosingTab = ({ user }) => {
                         </div>
 
                         <button
-                          onClick={() => setSelectedClosing(c)}
+                          onClick={() => handleOpenClosingDetail(c)}
                           className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-amber-400 rounded-xl text-xs font-semibold inline-flex items-center space-x-1 ml-auto transition-colors"
                         >
                           <Eye className="w-3.5 h-3.5" />
-                          <span>Ver</span>
+                          <span>Ver / PDF</span>
                         </button>
                       </div>
                     </div>
@@ -844,12 +870,21 @@ export const CashClosingTab = ({ user }) => {
       {selectedClosing && (
         <Modal
           isOpen={true}
-          onClose={() => setSelectedClosing(null)}
-          title={`Detalle de Cierre #${selectedClosing.id} (${selectedClosing.closing_type === 'barber_shift' ? `Turno ${selectedClosing.barber_name}` : 'Cierre Global'})`}
-          maxWidth="max-w-2xl"
+          onClose={() => {
+            setSelectedClosing(null);
+            setSelectedClosingReport(null);
+          }}
+          title={`Liquidación #${selectedClosing.id} (${selectedClosing.closing_type === 'barber_shift' ? `Turno ${selectedClosing.barber_name}` : 'Cierre Global'})`}
+          maxWidth="max-w-4xl"
         >
           <div className="space-y-4 text-xs">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="bg-slate-950 p-3 rounded-2xl border border-slate-800">
+                <span className="text-slate-400 block">Facturación Bruta</span>
+                <strong className="text-white text-sm font-heading">
+                  ${selectedClosing.total_gross_revenue.toLocaleString('es-AR')}
+                </strong>
+              </div>
               <div className="bg-slate-950 p-3 rounded-2xl border border-slate-800">
                 <span className="text-slate-400 block">Efectivo en Caja</span>
                 <strong className="text-emerald-400 text-sm font-heading">
@@ -857,24 +892,143 @@ export const CashClosingTab = ({ user }) => {
                 </strong>
               </div>
               <div className="bg-slate-950 p-3 rounded-2xl border border-slate-800">
-                <span className="text-slate-400 block">Transf. Barbería</span>
-                <strong className="text-cyan-400 text-sm font-heading">
-                  ${selectedClosing.total_digital_shop.toLocaleString('es-AR')}
-                </strong>
-              </div>
-              <div className="bg-slate-950 p-3 rounded-2xl border border-slate-800">
-                <span className="text-slate-400 block">Comisión Barbero</span>
+                <span className="text-slate-400 block">Ganó Barbero(s)</span>
                 <strong className="text-amber-400 text-sm font-heading">
                   ${selectedClosing.total_barber_payouts.toLocaleString('es-AR')}
                 </strong>
               </div>
               <div className="bg-slate-950 p-3 rounded-2xl border border-slate-800">
-                <span className="text-slate-400 block">Ganancia Neta</span>
+                <span className="text-slate-400 block">Ganancia Dueño / Salón</span>
                 <strong className="text-emerald-300 text-sm font-heading">
                   ${selectedClosing.net_admin_profit.toLocaleString('es-AR')}
                 </strong>
               </div>
             </div>
+
+            {loadingReport ? (
+              <div className="py-8 text-center text-slate-400">Cargando detalle de cortes y liquidación...</div>
+            ) : selectedClosingReport && (
+              <>
+                {/* Resumen por barbero + Saldo exacto + Botones PDF / WhatsApp */}
+                {(selectedClosingReport.barber_summaries || []).length > 0 && (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-slate-200 uppercase tracking-wider text-[11px]">
+                        Liquidación y Saldo por Barbero
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => exportOwnerClosingPdf(selectedClosingReport, barbershopName)}
+                        className="px-3 py-1.5 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 rounded-xl font-bold inline-flex items-center space-x-1.5"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        <span>PDF Reporte Dueño</span>
+                      </button>
+                    </div>
+
+                    {selectedClosingReport.barber_summaries.map((bs, idx) => {
+                      const isPay = bs.debtor === 'shop_owes_barber';
+                      const isCollect = bs.debtor === 'barber_owes_shop';
+                      const shopTotal = (bs.cuts_shop_earnings || 0) + (bs.sales_shop_earnings || 0);
+                      return (
+                        <div
+                          key={bs.barber_id || idx}
+                          className={`p-3.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                            isPay
+                              ? 'bg-emerald-500/10 border-emerald-500/30'
+                              : isCollect
+                                ? 'bg-rose-500/10 border-rose-500/30'
+                                : 'bg-slate-950 border-slate-800'
+                          }`}
+                        >
+                          <div className="space-y-1">
+                            <div className="flex items-center space-x-2">
+                              <strong className="text-white text-sm">{bs.barber_name}</strong>
+                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-900 text-slate-300 border border-slate-700">
+                                {bs.cuts_count || 0} cortes · {bs.sales_count || 0} ventas
+                              </span>
+                            </div>
+                            <div className="text-xs font-extrabold text-white">
+                              {isPay
+                                ? `💵 Entregar al barbero: $${Math.round(bs.net_debt_amount || 0).toLocaleString('es-AR')} ARS`
+                                : isCollect
+                                  ? `💵 El barbero debe entregar: $${Math.round(bs.net_debt_amount || 0).toLocaleString('es-AR')} ARS`
+                                  : '✓ Saldo al día ($0 ARS)'}
+                            </div>
+                            <div className="text-[11px] text-slate-300">
+                              Ganó Barbero: <strong className="text-amber-300">${Math.round(bs.total_barber_earnings || 0).toLocaleString('es-AR')}</strong> ·
+                              Retuvo: <strong>${Math.round(bs.money_held_by_barber || 0).toLocaleString('es-AR')}</strong> ·
+                              Ganó Dueño: <strong className="text-emerald-300">${Math.round(shopTotal).toLocaleString('es-AR')}</strong>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => exportBarberSettlementPdf(selectedClosingReport, bs, barbershopName)}
+                              className="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl font-extrabold inline-flex items-center space-x-1.5"
+                            >
+                              <Printer className="w-3.5 h-3.5" />
+                              <span>PDF Barbero</span>
+                            </button>
+                            <a
+                              href={buildWhatsAppSettlementUrl(selectedClosingReport, bs, barbershopName)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="px-3 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 rounded-xl font-bold inline-flex items-center space-x-1.5"
+                            >
+                              <MessageCircle className="w-3.5 h-3.5" />
+                              <span>WhatsApp</span>
+                            </a>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Tabla de Cortes Liquidados */}
+                <div className="bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden">
+                  <div className="px-3.5 py-2.5 border-b border-slate-800 flex items-center justify-between">
+                    <span className="font-bold text-slate-200">
+                      Detalle de Cortes Realizados ({(selectedClosingReport.services || []).length})
+                    </span>
+                    <span className="text-[11px] text-slate-400">
+                      Desglose Barbero vs Dueño por cada corte
+                    </span>
+                  </div>
+                  <div className="max-h-60 overflow-y-auto divide-y divide-slate-800/60">
+                    {(selectedClosingReport.services || []).length === 0 ? (
+                      <div className="p-4 text-center text-slate-500">Sin cortes registrados en este cierre.</div>
+                    ) : (
+                      selectedClosingReport.services.map((s) => (
+                        <div key={s.id} className="px-3.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-white">
+                              {s.service_name} <span className="text-slate-400 font-normal">· {s.customer_name}</span>
+                            </div>
+                            <div className="text-[10px] text-slate-400">
+                              {new Date(s.created_at).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · {s.barber_name} · {s.payment_method}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-4 text-[11px] shrink-0">
+                            <span className="text-slate-300">
+                              Total: <strong className="text-white">${Math.round(s.price).toLocaleString('es-AR')}</strong>
+                            </span>
+                            <span className="text-amber-300">
+                              Barbero: <strong>${Math.round(s.barber_earnings).toLocaleString('es-AR')}</strong>
+                            </span>
+                            <span className="text-emerald-300">
+                              Dueño: <strong>${Math.round(s.shop_earnings).toLocaleString('es-AR')}</strong>
+                            </span>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
 
             {selectedClosing.notes && (
               <div className="p-3 bg-slate-950 rounded-2xl border border-slate-800">
@@ -883,9 +1037,22 @@ export const CashClosingTab = ({ user }) => {
               </div>
             )}
 
-            <div className="flex justify-end pt-2">
+            <div className="flex justify-end gap-2 pt-2">
+              {selectedClosingReport && (selectedClosingReport.barber_summaries || []).length === 0 && (
+                <button
+                  type="button"
+                  onClick={() => exportOwnerClosingPdf(selectedClosingReport, barbershopName)}
+                  className="px-4 py-2 bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 rounded-xl font-bold inline-flex items-center space-x-1.5"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>PDF Dueño</span>
+                </button>
+              )}
               <button
-                onClick={() => setSelectedClosing(null)}
+                onClick={() => {
+                  setSelectedClosing(null);
+                  setSelectedClosingReport(null);
+                }}
                 className="px-5 py-2 bg-slate-800 text-slate-200 hover:text-white rounded-xl font-semibold"
               >
                 Cerrar
