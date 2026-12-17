@@ -145,6 +145,7 @@ class SyncWorker(
                         durationMinutes = it.durationMinutes,
                         price = it.price,
                         isCombo = it.isCombo,
+                        isDefault = it.isDefault,
                         isActive = it.isActive
                     )
                 }

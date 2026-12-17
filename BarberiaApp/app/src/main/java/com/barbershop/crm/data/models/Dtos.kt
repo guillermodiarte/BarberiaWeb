@@ -77,6 +77,7 @@ data class ServiceDto(
     @SerializedName("duration_minutes") val durationMinutes: Int,
     val price: Double,
     @SerializedName("is_combo") val isCombo: Boolean = false,
+    @SerializedName("is_default") val isDefault: Boolean = false,
     @SerializedName("is_active") val isActive: Boolean = true
 )
 
@@ -85,7 +86,8 @@ data class ServiceCreateDto(
     val description: String? = null,
     @SerializedName("duration_minutes") val durationMinutes: Int = 30,
     val price: Double,
-    @SerializedName("is_combo") val isCombo: Boolean = false
+    @SerializedName("is_combo") val isCombo: Boolean = false,
+    @SerializedName("is_default") val isDefault: Boolean = false
 )
 
 data class ServiceRecordDto(

@@ -59,6 +59,7 @@ class BarberRepository(private val context: Context) {
                         durationMinutes = it.durationMinutes,
                         price = it.price,
                         isCombo = it.isCombo,
+                        isDefault = it.isDefault,
                         isActive = it.isActive
                     )
                 }
@@ -67,6 +68,20 @@ class BarberRepository(private val context: Context) {
                 Result.success(Unit)
             } else {
                 Result.failure(Exception("Error al obtener servicios (${resp.code()})"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun setDefaultService(serviceId: Int): Result<Unit> {
+        return try {
+            val resp = networkClient.getApiService().setDefaultService(serviceId)
+            if (resp.isSuccessful) {
+                refreshServices()
+                Result.success(Unit)
+            } else {
+                Result.failure(Exception("No se pudo marcar por defecto (${resp.code()})"))
             }
         } catch (e: Exception) {
             Result.failure(e)

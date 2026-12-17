@@ -64,6 +64,11 @@ try:
             u_changed = True
         if u_changed:
             conn.commit()
+    svc_cols = [c["name"] for c in inspector.get_columns("services")]
+    with engine.connect() as conn:
+        if "is_default" not in svc_cols:
+            conn.execute(text("ALTER TABLE services ADD COLUMN is_default BOOLEAN NOT NULL DEFAULT 0"))
+            conn.commit()
 except Exception as e:
     print(f"[DB Migration Warning]: {e}")
 

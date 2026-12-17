@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Scissors, Plus, TrendingUp, Edit, Trash2, CheckCircle2, Sparkles } from 'lucide-react';
+import { Scissors, Plus, TrendingUp, Edit, Trash2, CheckCircle2, Sparkles, Star } from 'lucide-react';
 import { api } from '../../api';
 import { Modal, ConfirmDialog } from '../../components/common/Modal';
 
@@ -16,6 +16,7 @@ export const ServicesTab = () => {
   const [durationMinutes, setDurationMinutes] = useState(30);
   const [price, setPrice] = useState('');
   const [isCombo, setIsCombo] = useState(false);
+  const [isDefault, setIsDefault] = useState(false);
   const [comboItemsStr, setComboItemsStr] = useState('');
   const [modalError, setModalError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -56,6 +57,7 @@ export const ServicesTab = () => {
     setDurationMinutes(30);
     setPrice('');
     setIsCombo(false);
+    setIsDefault(false);
     setComboItemsStr('');
     setModalError('');
     setIsModalOpen(true);
@@ -68,6 +70,7 @@ export const ServicesTab = () => {
     setDurationMinutes(srv.duration_minutes);
     setPrice(String(srv.price));
     setIsCombo(srv.is_combo);
+    setIsDefault(Boolean(srv.is_default));
     try {
       const parsed = JSON.parse(srv.combo_items_json || '[]');
       setComboItemsStr(Array.isArray(parsed) ? parsed.join(', ') : '');
@@ -100,6 +103,7 @@ export const ServicesTab = () => {
         duration_minutes: parseInt(durationMinutes) || 30,
         price: parseFloat(price),
         is_combo: isCombo,
+        is_default: isDefault,
         combo_items_json: JSON.stringify(comboArray)
       };
 
@@ -129,6 +133,15 @@ export const ServicesTab = () => {
       alert(err.message || 'Error al aplicar aumento masivo');
     } finally {
       setMassSubmitting(false);
+    }
+  };
+
+  const handleSetDefault = async (id) => {
+    try {
+      await api.setDefaultService(id);
+      loadServices();
+    } catch (err) {
+      alert(err.message || 'Error al marcar servicio por defecto');
     }
   };
 
@@ -188,12 +201,20 @@ export const ServicesTab = () => {
           >
             <div>
               <div className="flex items-start justify-between gap-2 mb-2">
-                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                  srv.is_combo ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-slate-800 text-slate-400'
-                }`}>
-                  {srv.is_combo ? 'Combo Promocional' : 'Servicio Individual'}
-                </span>
-                <span className="text-xs text-slate-400">⏱ {srv.duration_minutes} min</span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                    srv.is_combo ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-slate-800 text-slate-400'
+                  }`}>
+                    {srv.is_combo ? 'Combo Promocional' : 'Servicio Individual'}
+                  </span>
+                  {srv.is_default && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 inline-flex items-center space-x-1">
+                      <Star className="w-3 h-3 fill-emerald-400 text-emerald-400" />
+                      <span>Por defecto</span>
+                    </span>
+                  )}
+                </div>
+                <span className="text-xs text-slate-400 shrink-0">⏱ {srv.duration_minutes} min</span>
               </div>
 
               <h4 className="text-lg font-bold text-white mb-1">{srv.name}</h4>
@@ -227,6 +248,16 @@ export const ServicesTab = () => {
               </div>
 
               <div className="flex space-x-1.5">
+                {!srv.is_default && (
+                  <button
+                    onClick={() => handleSetDefault(srv.id)}
+                    className="px-2.5 py-2 bg-slate-800 hover:bg-emerald-500/20 text-slate-300 hover:text-emerald-300 rounded-lg transition-colors text-[11px] font-bold inline-flex items-center space-x-1"
+                    title="Marcar como servicio por defecto al registrar un corte"
+                  >
+                    <Star className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Por defecto</span>
+                  </button>
+                )}
                 <button
                   onClick={() => handleOpenEdit(srv)}
                   className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white rounded-lg transition-colors"
@@ -334,6 +365,21 @@ export const ServicesTab = () => {
                 />
               </div>
             )}
+          </div>
+
+          {/* Default service Checkbox */}
+          <div className="p-3.5 bg-slate-950 rounded-xl border border-slate-800">
+            <label className="flex items-center space-x-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isDefault}
+                onChange={(e) => setIsDefault(e.target.checked)}
+                className="w-4 h-4 rounded text-emerald-500 focus:ring-0 bg-slate-900 border-slate-700"
+              />
+              <span className="font-bold text-slate-200">
+                ⭐ Marcar como servicio por defecto al registrar un corte
+              </span>
+            </label>
           </div>
 
           <div className="flex justify-end space-x-2 pt-2">

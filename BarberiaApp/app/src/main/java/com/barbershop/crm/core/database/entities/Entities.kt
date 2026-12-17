@@ -58,6 +58,7 @@ data class ServiceEntity(
     val durationMinutes: Int,
     val price: Double,
     val isCombo: Boolean = false,
+    val isDefault: Boolean = false,
     val isActive: Boolean = true
 ) {
     val category: String get() = if (isCombo) "combo" else "corte"

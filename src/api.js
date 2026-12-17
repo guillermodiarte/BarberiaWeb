@@ -92,6 +92,7 @@ export const api = {
   getServices: (includeInactive = false) => apiRequest(`/services?include_inactive=${includeInactive}`),
   createService: (data) => apiRequest('/services', { method: 'POST', body: JSON.stringify(data) }),
   updateService: (id, data) => apiRequest(`/services/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  setDefaultService: (id) => apiRequest(`/services/${id}/set-default`, { method: 'POST' }),
   deleteService: (id) => apiRequest(`/services/${id}`, { method: 'DELETE' }),
   massUpdatePrices: (percentage, roundTo = 100, serviceIds = null) =>
     apiRequest('/services/mass-update-price', {

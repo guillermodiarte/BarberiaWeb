@@ -95,6 +95,7 @@ class ServiceBase(BaseModel):
     is_combo: bool = False
     combo_items_json: Optional[str] = "[]"
     auto_deduct_supplies_json: Optional[str] = "[]"
+    is_default: bool = False
 
 class ServiceCreate(ServiceBase):
     pass
@@ -107,6 +108,7 @@ class ServiceUpdate(BaseModel):
     is_combo: Optional[bool] = None
     combo_items_json: Optional[str] = None
     auto_deduct_supplies_json: Optional[str] = None
+    is_default: Optional[bool] = None
     is_active: Optional[bool] = None
 
 class ServiceOut(ServiceBase):

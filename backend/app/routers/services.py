@@ -20,7 +20,7 @@ def list_services(
         query = query.filter(Service.is_active == True)
     if combos_only is not None:
         query = query.filter(Service.is_combo == combos_only)
-    return query.order_by(Service.price.asc()).all()
+    return query.order_by(Service.is_default.desc(), Service.price.asc()).all()
 
 @router.get("/{service_id}", response_model=ServiceOut)
 def get_service(service_id: int, db: Session = Depends(get_db)):
@@ -35,6 +35,8 @@ def create_service(
     db: Session = Depends(get_db),
     admin: User = Depends(require_admin)
 ):
+    if service_in.is_default:
+        db.query(Service).update({Service.is_default: False})
     service = Service(
         name=service_in.name,
         description=service_in.description,
@@ -43,6 +45,7 @@ def create_service(
         is_combo=service_in.is_combo,
         combo_items_json=service_in.combo_items_json,
         auto_deduct_supplies_json=service_in.auto_deduct_supplies_json,
+        is_default=bool(service_in.is_default),
         is_active=True
     )
     db.add(service)
@@ -62,9 +65,27 @@ def update_service(
         raise HTTPException(status_code=404, detail="Servicio no encontrado")
 
     update_data = service_in.model_dump(exclude_unset=True)
+    if update_data.get("is_default"):
+        db.query(Service).filter(Service.id != service_id).update({Service.is_default: False})
     for field, value in update_data.items():
         setattr(service, field, value)
 
+    db.commit()
+    db.refresh(service)
+    return service
+
+
+@router.post("/{service_id}/set-default", response_model=ServiceOut)
+def set_default_service(
+    service_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin)
+):
+    service = db.query(Service).filter(Service.id == service_id).first()
+    if not service:
+        raise HTTPException(status_code=404, detail="Servicio no encontrado")
+    db.query(Service).update({Service.is_default: False})
+    service.is_default = True
     db.commit()
     db.refresh(service)
     return service

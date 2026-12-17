@@ -9,6 +9,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -115,7 +117,18 @@ fun ServiciosScreen(
                                     Icon(Icons.Default.ContentCut, contentDescription = null, tint = if (s.isCombo) Cyan500 else Amber500, modifier = Modifier.size(24.dp))
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Column {
-                                        Text(text = s.name, color = Slate50, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(text = s.name, color = Slate50, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                            if (s.isDefault) {
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text(
+                                                    text = "POR DEFECTO",
+                                                    color = Emerald500,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.ExtraBold
+                                                )
+                                            }
+                                        }
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Text(
                                                 text = if (s.isCombo) "COMBO" else "INDIVIDUAL",
@@ -128,14 +141,30 @@ fun ServiciosScreen(
                                     }
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = formatPrice(s.price),
-                                    color = Amber400,
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(
+                                        text = formatPrice(s.price),
+                                        color = Amber400,
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                    if (isAdmin && !s.isDefault) {
+                                        TextButton(
+                                            onClick = {
+                                                coroutineScope.launch {
+                                                    repository.setDefaultService(s.id)
+                                                }
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                                        ) {
+                                            Icon(Icons.Outlined.StarOutline, contentDescription = null, tint = Emerald500, modifier = Modifier.size(14.dp))
+                                            Spacer(modifier = Modifier.width(3.dp))
+                                            Text("Por defecto", color = Emerald500, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

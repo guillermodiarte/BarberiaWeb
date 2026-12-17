@@ -110,7 +110,7 @@ fun NuevoCorteScreen(
 
     LaunchedEffect(services) {
         if (selectedService == null && services.isNotEmpty()) {
-            selectedService = services.first()
+            selectedService = services.firstOrNull { it.isDefault } ?: services.first()
         }
     }
 

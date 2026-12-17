@@ -109,7 +109,8 @@ export const CutsTab = ({ user }) => {
       }
 
       if (servicesRes && servicesRes.length > 0 && !serviceId) {
-        setServiceId(String(servicesRes[0].id));
+        const defSrv = servicesRes.find(s => s.is_default) || servicesRes[0];
+        setServiceId(String(defSrv.id));
       }
       if (!barberId) {
         if (!isAdmin) {
@@ -176,8 +177,9 @@ export const CutsTab = ({ user }) => {
     if (services.length === 0 || barbers.length === 0) {
       loadData();
     }
-    if (services.length > 0 && !serviceId) {
-      setServiceId(String(services[0].id));
+    if (services.length > 0) {
+      const defSrv = services.find(s => s.is_default) || services[0];
+      setServiceId(String(defSrv.id));
     }
     if (!isAdmin) {
       setBarberId(String(user.id));

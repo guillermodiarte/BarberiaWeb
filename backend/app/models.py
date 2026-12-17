@@ -62,6 +62,7 @@ class Service(Base):
     is_combo = Column(Boolean, default=False, nullable=False)
     combo_items_json = Column(Text, default="[]", nullable=True)  # JSON list of included service names/ids
     auto_deduct_supplies_json = Column(Text, default="[]", nullable=True)  # e.g. [{"supply_id": 1, "qty": 1}]
+    is_default = Column(Boolean, default=False, nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 

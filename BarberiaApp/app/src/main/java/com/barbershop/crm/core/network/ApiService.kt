@@ -31,6 +31,9 @@ interface ApiService {
     @PUT("api/services/{id}")
     suspend fun updateService(@Path("id") id: Int, @Body service: ServiceCreateDto): Response<ServiceDto>
 
+    @POST("api/services/{id}/set-default")
+    suspend fun setDefaultService(@Path("id") id: Int): Response<ServiceDto>
+
     @DELETE("api/services/{id}")
     suspend fun deleteService(@Path("id") id: Int): Response<Unit>
 
