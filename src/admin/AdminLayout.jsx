@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { 
   Scissors, LayoutDashboard, Wallet, Calendar, Users, 
-  Package, ShoppingBag, Receipt, Award, ExternalLink, LogOut, Menu, X, ShieldCheck, Settings,
-  Image as ImageIcon, TrendingUp
+  Package, ShoppingBag, Receipt, Award, ExternalLink, LogOut, Menu, X, Settings,
+  Image as ImageIcon, TrendingUp, Sparkles
 } from 'lucide-react';
 import { CONFIG } from '../config';
 import { useAuth } from '../context/AuthContext';
@@ -53,16 +53,16 @@ export const AdminLayout = () => {
   const navItems = [
     { id: 'dashboard', label: 'Resumen General', icon: LayoutDashboard, adminOnly: false },
     { id: 'cortes', label: 'Registrar Cortes (CRM)', icon: Scissors, adminOnly: false },
-    { id: 'caja', label: 'Control de Caja', icon: Wallet, adminOnly: true },
-    { id: 'servicios', label: 'Servicios & Combos', icon: Scissors, adminOnly: true },
-    { id: 'barberos', label: 'Barberos & Esquemas', icon: Users, adminOnly: true },
-    { id: 'inventario', label: 'Inventario & Stock', icon: Package, adminOnly: true },
     { id: 'ventas', label: 'Ventas de Productos', icon: ShoppingBag, adminOnly: false },
-    { id: 'gastos', label: 'Gastos del Salón', icon: Receipt, adminOnly: true },
+    { id: 'inventario', label: 'Inventario & Stock', icon: Package, adminOnly: true },
     { id: 'fidelizacion', label: 'Clientes', icon: Award, adminOnly: false },
-    { id: 'turnos', label: 'Reservas & Turnos', icon: Calendar, adminOnly: false },
-    { id: 'galeria', label: 'Galería & Medios', icon: ImageIcon, adminOnly: true },
+    { id: 'barberos', label: 'Barberos & Esquemas', icon: Users, adminOnly: true },
+    { id: 'caja', label: 'Control de Caja', icon: Wallet, adminOnly: true },
+    { id: 'gastos', label: 'Gastos del Salón', icon: Receipt, adminOnly: true },
     { id: 'finanzas', label: 'Finanzas', icon: TrendingUp, adminOnly: true },
+    { id: 'galeria', label: 'Galería & Medios', icon: ImageIcon, adminOnly: true },
+    { id: 'servicios', label: 'Servicios & Combos', icon: Sparkles, adminOnly: true },
+    { id: 'turnos', label: 'Reservas & Turnos', icon: Calendar, adminOnly: false },
     { id: 'configuracion', label: 'Configuración', icon: Settings, adminOnly: true },
   ];
 
@@ -166,14 +166,20 @@ export const AdminLayout = () => {
                   setActiveTab(item.id);
                   setSidebarOpen(false);
                 }}
-                className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                className={`w-full flex items-center space-x-3.5 px-3.5 py-2.5 rounded-xl text-[13px] font-semibold transition-all ${
                   isActive
                     ? 'sidebar-active-tab font-bold translate-x-1'
                     : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
                 }`}
               >
-                <Icon className={`w-4 h-4 ${isActive ? '' : 'text-slate-400'}`} />
-                <span>{item.label}</span>
+                <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                  isActive
+                    ? 'bg-slate-950/20'
+                    : 'bg-slate-800/70 text-slate-300'
+                }`}>
+                  <Icon className="w-5 h-5" />
+                </span>
+                <span className="truncate">{item.label}</span>
               </button>
             );
           })}

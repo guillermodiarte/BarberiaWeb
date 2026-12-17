@@ -237,14 +237,9 @@ fun AppNavHost(
                         navController.navigate(Screen.Cortes.route)
                     }
 
-                    DrawerMenuItem(title = "Control de Caja & Cierres", icon = Icons.Default.PointOfSale, selected = currentRoute == Screen.Caja.route) {
+                    DrawerMenuItem(title = "Ventas de Productos", icon = Icons.Default.ShoppingBag, selected = currentRoute == Screen.Ventas.route) {
                         coroutineScope.launch { drawerState.close() }
-                        navController.navigate(Screen.Caja.route)
-                    }
-
-                    DrawerMenuItem(title = "Servicios & Combos", icon = Icons.Default.DryCleaning, selected = currentRoute == Screen.Servicios.route) {
-                        coroutineScope.launch { drawerState.close() }
-                        navController.navigate(Screen.Servicios.route)
+                        navController.navigate(Screen.Ventas.route)
                     }
 
                     if (isAdmin) {
@@ -254,9 +249,21 @@ fun AppNavHost(
                         }
                     }
 
-                    DrawerMenuItem(title = "Ventas de Productos", icon = Icons.Default.ShoppingBag, selected = currentRoute == Screen.Ventas.route) {
+                    DrawerMenuItem(title = "Clientes & Puntos", icon = Icons.Default.People, selected = currentRoute == Screen.Clientes.route) {
                         coroutineScope.launch { drawerState.close() }
-                        navController.navigate(Screen.Ventas.route)
+                        navController.navigate(Screen.Clientes.route)
+                    }
+
+                    if (isAdmin) {
+                        DrawerMenuItem(title = "Barberos & Esquemas", icon = Icons.Default.Badge, selected = currentRoute == Screen.Barberos.route) {
+                            coroutineScope.launch { drawerState.close() }
+                            navController.navigate(Screen.Barberos.route)
+                        }
+                    }
+
+                    DrawerMenuItem(title = "Control de Caja & Cierres", icon = Icons.Default.PointOfSale, selected = currentRoute == Screen.Caja.route) {
+                        coroutineScope.launch { drawerState.close() }
+                        navController.navigate(Screen.Caja.route)
                     }
 
                     DrawerMenuItem(title = "Gastos del Salón", icon = Icons.Default.ReceiptLong, selected = currentRoute == Screen.Gastos.route) {
@@ -264,9 +271,14 @@ fun AppNavHost(
                         navController.navigate(Screen.Gastos.route)
                     }
 
-                    DrawerMenuItem(title = "Clientes & Puntos", icon = Icons.Default.People, selected = currentRoute == Screen.Clientes.route) {
+                    DrawerMenuItem(title = "Estadísticas & Finanzas", icon = Icons.Default.BarChart, selected = currentRoute == Screen.Estadisticas.route) {
                         coroutineScope.launch { drawerState.close() }
-                        navController.navigate(Screen.Clientes.route)
+                        navController.navigate(Screen.Estadisticas.route)
+                    }
+
+                    DrawerMenuItem(title = "Servicios & Combos", icon = Icons.Default.DryCleaning, selected = currentRoute == Screen.Servicios.route) {
+                        coroutineScope.launch { drawerState.close() }
+                        navController.navigate(Screen.Servicios.route)
                     }
 
                     if (isBookingEnabled) {
@@ -279,24 +291,9 @@ fun AppNavHost(
                     if (isAdmin) {
                         Divider(color = Slate800, modifier = Modifier.padding(vertical = 8.dp))
 
-                        DrawerMenuItem(title = "Barberos & Esquemas", icon = Icons.Default.Badge, selected = currentRoute == Screen.Barberos.route) {
-                            coroutineScope.launch { drawerState.close() }
-                            navController.navigate(Screen.Barberos.route)
-                        }
-
-                        DrawerMenuItem(title = "Estadísticas & Finanzas", icon = Icons.Default.BarChart, selected = currentRoute == Screen.Estadisticas.route) {
-                            coroutineScope.launch { drawerState.close() }
-                            navController.navigate(Screen.Estadisticas.route)
-                        }
-
                         DrawerMenuItem(title = "Configuración del Sistema", icon = Icons.Default.Settings, selected = currentRoute == Screen.Config.route) {
                             coroutineScope.launch { drawerState.close() }
                             navController.navigate(Screen.Config.route)
-                        }
-                    } else {
-                        DrawerMenuItem(title = "Estadísticas & Finanzas", icon = Icons.Default.BarChart, selected = currentRoute == Screen.Estadisticas.route) {
-                            coroutineScope.launch { drawerState.close() }
-                            navController.navigate(Screen.Estadisticas.route)
                         }
                     }
 
@@ -717,7 +714,7 @@ fun DrawerMenuItem(
 ) {
     NavigationDrawerItem(
         label = { Text(title, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) },
-        icon = { Icon(icon, contentDescription = null, tint = tint ?: if (selected) Amber500 else Slate400) },
+        icon = { Icon(icon, contentDescription = null, tint = tint ?: if (selected) Amber500 else Slate400, modifier = Modifier.size(26.dp)) },
         selected = selected,
         onClick = onClick,
         colors = NavigationDrawerItemDefaults.colors(
