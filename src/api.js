@@ -228,6 +228,8 @@ export const api = {
   },
   getCashClosingDetail: (id) => apiRequest(`/cash-closing/${id}`),
   getCashClosingReport: (id) => apiRequest(`/cash-closing/${id}/report`),
+  deleteCashClosing: (id) => apiRequest(`/cash-closing/${id}`, { method: 'DELETE' }),
+  resetAllFinanceData: () => apiRequest('/cash-closing/reset-finance', { method: 'POST' }),
 
   // Customers & Loyalty
   getCustomers: (search = '') => apiRequest(`/customers?search=${encodeURIComponent(search)}`),

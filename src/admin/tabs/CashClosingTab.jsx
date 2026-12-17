@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { 
   Wallet, DollarSign, ArrowDownRight, ArrowUpRight, CheckCircle2, 
   Calendar, History, Eye, AlertCircle, FileText, TrendingUp, Users,
-  Clock, Scissors, ShoppingBag, ShieldCheck, RefreshCw, Printer, MessageCircle
+  Clock, Scissors, ShoppingBag, ShieldCheck, RefreshCw, Printer, MessageCircle, Trash2
 } from 'lucide-react';
 import { api } from '../../api';
 import { Modal, ConfirmDialog } from '../../components/common/Modal';
@@ -22,6 +22,7 @@ const FREQUENCY_LABELS = {
 
 export const CashClosingTab = ({ user }) => {
   const { barbershopName } = useTheme();
+  const isSuperAdmin = user?.role === 'superadmin';
   // Main view navigation: 'shifts' | 'global' | 'history'
   const [activeView, setActiveView] = useState('shifts');
 
@@ -781,6 +782,25 @@ export const CashClosingTab = ({ user }) => {
                           <Eye className="w-3.5 h-3.5" />
                           <span>Ver / PDF</span>
                         </button>
+                        {isSuperAdmin && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!window.confirm(`¿Eliminar el cierre #${c.id}? Los cortes/ventas incluidos volverán a quedar pendientes.`)) return;
+                              try {
+                                await api.deleteCashClosing(c.id);
+                                loadHistory();
+                                loadBarbersStatus();
+                              } catch (err) {
+                                alert(err.message || 'Error al eliminar cierre');
+                              }
+                            }}
+                            className="p-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 rounded-xl transition-colors"
+                            title="Eliminar cierre (SuperAdmin)"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>

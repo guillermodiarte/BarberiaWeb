@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,9 +20,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.barbershop.crm.core.network.NetworkClient
 import com.barbershop.crm.core.utils.formatPrice
 import com.barbershop.crm.data.repository.BarberRepository
 import com.barbershop.crm.ui.theme.*
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -31,11 +35,19 @@ data class BarData(val label: String, val total: Double, val comision: Double)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EstadisticasScreen(repository: BarberRepository, isAdmin: Boolean = false) {
+fun EstadisticasScreen(
+    repository: BarberRepository,
+    isAdmin: Boolean = false,
+    isSuperAdmin: Boolean = false,
+    networkClient: NetworkClient? = null
+) {
+    val coroutineScope = rememberCoroutineScope()
     val allRecords by repository.getLocalRecords().collectAsState(initial = emptyList())
     val allExpenses by repository.getLocalExpenses().collectAsState(initial = emptyList())
     var periodo by remember { mutableStateOf(Periodo.MES) }
     var isRefreshing by remember { mutableStateOf(false) }
+    var showResetDialog by remember { mutableStateOf(false) }
+    var resetting by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         isRefreshing = true
@@ -144,13 +156,30 @@ fun EstadisticasScreen(repository: BarberRepository, isAdmin: Boolean = false) {
                 .padding(horizontal = 16.dp)
                 .verticalScroll(rememberScrollState())
         ) {
-            Text(
-                text = "Estadísticas & Finanzas",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = Slate50,
-                modifier = Modifier.padding(vertical = 16.dp)
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Estadísticas & Finanzas",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = Slate50
+                )
+                if (isSuperAdmin && networkClient != null) {
+                    OutlinedButton(
+                        onClick = { showResetDialog = true },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Icon(Icons.Default.DeleteForever, contentDescription = null, tint = Rose500, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Reiniciar \$0", color = Rose500, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
 
             // Selector de período
             Row(
@@ -297,6 +326,47 @@ fun EstadisticasScreen(repository: BarberRepository, isAdmin: Boolean = false) {
 
             Spacer(modifier = Modifier.height(24.dp))
         }
+    }
+
+    if (showResetDialog && networkClient != null) {
+        AlertDialog(
+            onDismissRequest = { if (!resetting) showResetDialog = false },
+            containerColor = Slate900,
+            title = { Text("Reiniciar Finanzas a \$0", color = Rose500, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    text = "Como SuperAdmin, esta acción eliminará todos los cortes, ventas, gastos y cierres de caja para dejar el panel en \$0.",
+                    color = Slate300
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        resetting = true
+                        coroutineScope.launch {
+                            try {
+                                val resp = networkClient.getApiService().resetAllFinanceData()
+                                if (resp.isSuccessful) {
+                                    repository.refreshAll()
+                                    showResetDialog = false
+                                }
+                            } finally {
+                                resetting = false
+                            }
+                        }
+                    },
+                    enabled = !resetting,
+                    colors = ButtonDefaults.buttonColors(containerColor = Rose500)
+                ) {
+                    Text(if (resetting) "Eliminando..." else "Sí, Dejar en \$0", color = Slate50, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetDialog = false }, enabled = !resetting) {
+                    Text("Cancelar", color = Slate400)
+                }
+            }
+        )
     }
 }
 

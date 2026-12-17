@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from backend.app.database import get_db
 from backend.app.models import CashClosing, ServiceRecord, ProductSale, Expense, User, SystemSetting
 from backend.app.schemas import CashClosingPreview, CashClosingCreate, CashClosingOut
-from backend.app.auth import require_admin
+from backend.app.auth import require_admin, require_superadmin
 
 router = APIRouter(prefix="/api/cash-closing", tags=["Control de Caja y Liquidaciones"])
 
@@ -417,6 +417,53 @@ def list_closings_history(
         item.barber_name = c.barber.full_name if c.barber else None
         out.append(item)
     return out
+
+@router.post("/reset-finance")
+def reset_all_finance_data(
+    db: Session = Depends(get_db),
+    superadmin: User = Depends(require_superadmin),
+):
+    """Elimina todos los cortes, ventas, gastos y cierres de caja para dejar Finanzas en $0 (solo SuperAdmin)."""
+    deleted_services = db.query(ServiceRecord).delete(synchronize_session=False)
+    deleted_sales = db.query(ProductSale).delete(synchronize_session=False)
+    deleted_closings = db.query(CashClosing).delete(synchronize_session=False)
+    deleted_expenses = db.query(Expense).delete(synchronize_session=False)
+    db.commit()
+    return {
+        "success": True,
+        "message": "Todos los registros financieros fueron eliminados. El panel quedó en $0.",
+        "deleted": {
+            "service_records": deleted_services,
+            "product_sales": deleted_sales,
+            "cash_closings": deleted_closings,
+            "expenses": deleted_expenses,
+        },
+    }
+
+
+@router.delete("/{closing_id}")
+def delete_closing(
+    closing_id: int,
+    db: Session = Depends(get_db),
+    superadmin: User = Depends(require_superadmin),
+):
+    """Elimina un cierre de caja específico y libera sus registros vinculados (solo SuperAdmin)."""
+    closing = db.query(CashClosing).filter(CashClosing.id == closing_id).first()
+    if not closing:
+        raise HTTPException(status_code=404, detail="Cierre de caja no encontrado")
+
+    db.query(ServiceRecord).filter(ServiceRecord.settlement_id == closing_id).update(
+        {ServiceRecord.is_settled: False, ServiceRecord.settlement_id: None},
+        synchronize_session=False,
+    )
+    db.query(ProductSale).filter(ProductSale.settlement_id == closing_id).update(
+        {ProductSale.is_settled: False, ProductSale.settlement_id: None},
+        synchronize_session=False,
+    )
+    db.delete(closing)
+    db.commit()
+    return {"success": True, "message": f"Cierre #{closing_id} eliminado"}
+
 
 @router.get("/{closing_id}", response_model=CashClosingOut)
 def get_closing_detail(

@@ -106,6 +106,9 @@ export const FinancesTab = ({ user }) => {
 
   // Delete dialog state
   const [deleteId, setDeleteId] = useState(null);
+  const [isResetModalOpen, setIsResetModalOpen] = useState(false);
+  const [resettingFinance, setResettingFinance] = useState(false);
+  const isSuperAdmin = user?.role === 'superadmin';
 
   const range = useMemo(() => getPeriodRange(periodType, anchorDate), [periodType, anchorDate]);
 
@@ -429,6 +432,19 @@ export const FinancesTab = ({ user }) => {
     }
   };
 
+  const handleResetFinance = async () => {
+    setResettingFinance(true);
+    try {
+      await api.resetAllFinanceData();
+      setIsResetModalOpen(false);
+      loadData();
+    } catch (err) {
+      alert(err.message || 'Error al reiniciar finanzas');
+    } finally {
+      setResettingFinance(false);
+    }
+  };
+
   const renderPaymentBadge = (r) => {
     if (r.payment_method === 'cash') {
       return (
@@ -523,6 +539,18 @@ export const FinancesTab = ({ user }) => {
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
+
+          {isSuperAdmin && (
+            <button
+              type="button"
+              onClick={() => setIsResetModalOpen(true)}
+              className="px-3.5 py-2 bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/40 rounded-xl text-xs font-extrabold flex items-center space-x-1.5 transition-colors"
+              title="Eliminar todos los cortes, ventas, gastos y cierres de caja (Solo SuperAdmin)"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Reiniciar Finanzas ($0)</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -982,6 +1010,18 @@ export const FinancesTab = ({ user }) => {
         message="¿Estás seguro de eliminar este corte? Si otorgó puntos de fidelización al cliente, serán revertidos."
         isDanger={true}
         confirmText="Sí, Eliminar"
+      />
+
+      {/* SuperAdmin Reset All Finance Confirmation */}
+      <ConfirmDialog
+        isOpen={isResetModalOpen}
+        onClose={() => !resettingFinance && setIsResetModalOpen(false)}
+        onConfirm={handleResetFinance}
+        loading={resettingFinance}
+        title="Reiniciar Todas las Finanzas a $0"
+        message="ATENCIÓN: Como SuperAdmin, esta acción eliminará PERMANENTEMENTE todos los cortes realizados, ventas de productos, gastos del salón y cierres de caja históricos para dejar el panel en $0. Los clientes, barberos, servicios e inventario se conservan intactos."
+        isDanger={true}
+        confirmText="Sí, Eliminar Todo y Dejar en $0"
       />
     </div>
   );

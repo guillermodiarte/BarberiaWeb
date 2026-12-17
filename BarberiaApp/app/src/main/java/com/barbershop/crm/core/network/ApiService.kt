@@ -185,6 +185,12 @@ interface ApiService {
     @GET("api/cash-closing/{id}/report")
     suspend fun getCashClosingReport(@Path("id") id: Int): Response<CashClosingReportDto>
 
+    @DELETE("api/cash-closing/{id}")
+    suspend fun deleteCashClosing(@Path("id") id: Int): Response<GenericMessageResponse>
+
+    @POST("api/cash-closing/reset-finance")
+    suspend fun resetAllFinanceData(): Response<GenericMessageResponse>
+
     // Configuración del Sistema (no estética)
     @GET("api/settings")
     suspend fun getSettings(): Response<List<SettingDto>>
